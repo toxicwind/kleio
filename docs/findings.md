@@ -62,7 +62,7 @@ the tau/kappa schemas are complete. No schema-extraction bug in the providers.
 `const Pens-scriptsAgentConfig` — a hyphen in a JS identifier, a hard parser error.
 Fixes applied + pushed to tau `main` (`6ad8e0dcad`):
 
-- Renamed to `estateScriptsAgentConfig`.
+- Renamed to `pensScriptsAgentConfig`.
 - Surface `lastError` in the all-classifiers-failed warning + `const labelParts`
   in the duplicated omp-model-router plugin trees.
 - oxfmt-normalized 287 files so `check:tools` (oxlint + oxfmt --check) is clean.
@@ -157,10 +157,10 @@ Pens-wide hook tau lacks. To make ONE authoritative AGENTS.md:
 ## Bug 9 — GitHub Actions compilability: Pens tests hardcoded ${HOME}/Pens (FIXED)
 
 `Pens/.github/workflows/Pens-ci.yml` cases `bun test tests/ports.test.ts` on
-`ubuntu-latest`. `tests/ports.test.ts:29` set `process.env.ESTATE_ROOT =
+`ubuntu-latest`. `tests/ports.test.ts:29` set `process.env.PENS_ROOT =
 join(homedir(), "Pens")` — the Pens root pointed at `/home/runner/Pens` on a
 GH runner where the checkout actually lives at
-`/home/runner/work/<repo>/<repo>`. So `loadEstatePorts()` read config/ports.env
+`/home/runner/work/<repo>/<repo>`. So `loadPensPorts()` read config/ports.env
 from a nonexistent path → FAIL in GHA. Fixed to `join(import.meta.dir, "..")` (the
 real repo root), 13/13 pass, Pens `078f9553ca`.
 

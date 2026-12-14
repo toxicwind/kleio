@@ -231,5 +231,7 @@ export function inferKiloIntent(title: string, isSubagent: boolean): string {
 export const kiloProvider: ProviderSpec = {
 	name: "kilo",
 	label: "kilo SQLite",
-	load: () => loadKiloSessions(),
+	// bun:sqlite reads are sync-native; async wrapper satisfies the
+	// Bun-native async load contract (types.ts).
+	load: async () => loadKiloSessions(),
 };

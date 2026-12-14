@@ -4,7 +4,7 @@
 
 import type { PatternMatch, SessionEvent } from "../patterns/types";
 
-export type SessionSource = "tau" | "kappa" | "kilo";
+export type SessionSource = "tau" | "kappa" | "kilo" | "omp";
 
 /** Per-session plan progress. tau derives it from todo events; kappa reads its native `todo` table. */
 export interface PlanProgress {
@@ -36,10 +36,12 @@ export interface Session {
 export interface ProviderSpec {
 	name: SessionSource;
 	label: string;
-	/** Load all sessions from this source. Returns [] when the source is absent. */
-	load(): Session[];
+	/** Load all sessions from this source. Returns [] when the source is absent.
+	 *  Async (Bun-native IO: Bun.Glob scans + Bun.file reads); sqlite
+	 *  providers wrap their sync bun:sqlite reads. */
+	load(): Promise<Session[]>;
 	/** Raw event payloads per session file (for plan/pattern re-analysis). */
-	rawEvents?(file: string): SessionEvent[] | null;
+	rawEvents?(file: string): Promise<SessionEvent[] | null>;
 }
 
 export interface ResolvedSession extends Session {

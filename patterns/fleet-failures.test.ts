@@ -75,7 +75,7 @@ describe("ghost-path detector", () => {
 		];
 		const matches = ghostPathDetector.detect(events);
 		expect(matches.length).toBe(1);
-		expect(matches[0]!.patternId).toBe("GHOST_ESTATE_PATH");
+		expect(matches[0]!.patternId).toBe("GHOST_PENS_PATH");
 		expect(matches[0]!.severity).toBe("high");
 	});
 

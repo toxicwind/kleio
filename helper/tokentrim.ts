@@ -318,7 +318,7 @@ export async function auditAll(): Promise<AuditReport> {
 			// re-read from raw kappa events through the provider.
 			events = loadKappaEvents(s.sessionId || s.file);
 		} else {
-			events = rawTauEvents(s.file);
+			events = await rawTauEvents(s.file);
 		}
 		if (!events || events.length === 0) continue;
 

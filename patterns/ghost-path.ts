@@ -52,7 +52,7 @@ export const ghostPathDetector: PatternDetector = {
 			const m = text.match(GHOST_RE);
 			if (m) {
 				matches.push({
-					patternId: "GHOST_ESTATE_PATH",
+					patternId: "GHOST_PENS_PATH",
 					name: "Ghost /home/toxic/pens/Pens Path (lease violation)",
 					severity: "high",
 					description: `Model ${model} targeted the retired ghost checkout at /home/toxic/pens/Pens. Edits there are silently lost (pitchfork loads pens/Pens). Repoint to /home/toxic/pens/Pens.`,

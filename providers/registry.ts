@@ -3,6 +3,7 @@
 // single surface. Add a provider by dropping a module + one registry row.
 
 import { kappaProvider } from "./kappa";
+import { ompProvider } from "./omp";
 import { kiloProvider } from "./kilo";
 import { tauProvider } from "./tau-jsonl";
 import type {
@@ -16,32 +17,37 @@ export const SESSION_PROVIDERS: Record<SessionSource, ProviderSpec> = {
 	tau: tauProvider,
 	kappa: kappaProvider,
 	kilo: kiloProvider,
+	omp: ompProvider,
 };
 
 export const PROVIDERS: ProviderSpec[] = Object.values(SESSION_PROVIDERS);
 
-/** Load every session from every provider, tagged with its source. */
-export function loadAllSessions(): ResolvedSession[] {
+/** Load every session from every provider, tagged with its source.
+ *  Providers race concurrently (orchid per-branch budgets: one slow
+ *  source must not gate the others); failures digest loudly to stderr
+ *  and yield zero sessions for that source — never silent-empty. */
+export async function loadAllSessions(): Promise<ResolvedSession[]> {
+	const settled = await Promise.allSettled(PROVIDERS.map((p) => p.load()));
 	const all: ResolvedSession[] = [];
-	for (const provider of PROVIDERS) {
-		try {
-			const sessions = provider.load();
-			for (const s of sessions) all.push({ ...s, source: provider.name });
-		} catch (e) {
+	settled.forEach((r, i) => {
+		const provider = PROVIDERS[i];
+		if (r.status === "fulfilled") {
+			for (const s of r.value) all.push({ ...s, source: provider.name });
+		} else {
 			console.error(
-				`[session-audit] provider ${provider.name} failed: ${String(e).slice(0, 140)}`,
+				`[session-audit] provider ${provider.name} failed: ${String(r.reason).slice(0, 200)}`,
 			);
 		}
-	}
+	});
 	return all.sort((a, b) => b.events - a.events);
 }
 
 /** Load sessions from a specific source (empty filters = all). */
-export function loadSessionsFrom(
-	sources: SessionSource[] = ["tau", "kappa", "kilo"],
-): ResolvedSession[] {
+export async function loadSessionsFrom(
+	sources: SessionSource[] = ["tau", "kappa", "kilo", "omp"],
+): Promise<ResolvedSession[]> {
 	const wanted = new Set(sources);
-	return loadAllSessions().filter((s) => wanted.has(s.source));
+	return (await loadAllSessions()).filter((s) => wanted.has(s.source));
 }
 
 /** Re-export contracts so CLI + docs import from one place. */

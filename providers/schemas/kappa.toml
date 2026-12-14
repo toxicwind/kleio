@@ -8,7 +8,7 @@ label = "kappa SQLite"
 kind = "sqlite"
 
 [source]
-db = "~/.local/share/kappa/kappa-main.db"
+db = "~/.local/share/kappa/kappa.db"
 readonly = true
 
 [sessions]

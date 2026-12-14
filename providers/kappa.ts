@@ -122,7 +122,17 @@ function eventsFromStream(
 
 export function loadKappaSessions(dbPath?: string): Session[] {
 	const schema = readProviderSchema("kappa");
-	const src = expandHome(dbPath ?? schema.source.db) ?? "";
+	let src = expandHome(dbPath ?? schema.source.db) ?? "";
+	if (!existsSync(src)) {
+		// Filename drift (wtf kleio-window-blindness): pens + laptop both
+		// ship kappa.db while older schemas declared kappa-main.db.
+		// Probe the sibling names before yielding zero rows.
+		const dir = src.replace(/\/[^/]+$/, "");
+		for (const alt of ["kappa.db", "kappa-main.db"]) {
+			const cand = `${dir}/${alt}`;
+			if (existsSync(cand)) { src = cand; break; }
+		}
+	}
 	if (!existsSync(src)) return [];
 	let db: Database;
 	try {
@@ -239,5 +249,7 @@ export function inferKappaIntent(title: string, isSubagent: boolean): string {
 export const kappaProvider: ProviderSpec = {
 	name: "kappa",
 	label: "kappa SQLite",
-	load: () => loadKappaSessions(),
+	// bun:sqlite reads are sync-native; async wrapper satisfies the
+	// Bun-native async load contract (types.ts).
+	load: async () => loadKappaSessions(),
 };

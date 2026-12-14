@@ -2,10 +2,10 @@
 // tau-session-audit — maximal integrated: audit + ML + patterns + report
 // Usage: bun run helper/audit.ts [--report] [--check all|intent|completed|plan|patterns|todo-phantom|anomalies|unknown-types|near-empty|model|cwd] [--verbose]
 
-import { writeFileSync } from "node:fs";
+import { existsSync, writeFileSync } from "node:fs";
 import type { SessionEvent } from "../patterns/types";
 import { loadAllSessions } from "../providers/registry";
-import { rawTauEvents, SESSIONS_ROOT } from "../providers/tau-jsonl";
+import { rawTauEvents, SESSIONS_DIRS, SESSIONS_ROOT } from "../providers/tau-jsonl";
 import type { Session } from "../providers/types";
 import {
 	failureLoops,
@@ -18,7 +18,7 @@ import { generateMarkdownReport } from "./report";
 // sessions live under the agent dir (~/.tau/agent/sessions); ~/.tau/sessions is legacy.
 // PI_CODING_AGENT_DIR overrides, matching the engine's own resolution.
 /** Raw event payloads per session file (from the tau provider). */
-export function rawEventsFor(file: string): SessionEvent[] | null {
+export async function rawEventsFor(file: string): Promise<SessionEvent[] | null> {
 	return rawTauEvents(file);
 }
 export const SESSIONS_DIR = SESSIONS_ROOT;
@@ -86,6 +86,11 @@ async function main() {
 	let filteredSessions = sessions;
 	if (searchRegex) {
 		console.log(`🔎 SEARCH REGEX: ${searchRegex.source}\n`);
+		// Prefetch raw events (async Bun.file reads) before the sync filter.
+		const rawByFile = new Map<string, SessionEvent[] | null>();
+		for (const s of sessions) {
+			try { rawByFile.set(s.file, await rawEventsFor(s.file)); } catch { rawByFile.set(s.file, null); }
+		}
 		filteredSessions = sessions.filter((s) => {
 			if (
 				searchRegex.test(s.file) ||
@@ -96,12 +101,9 @@ async function main() {
 			) {
 				return true;
 			}
-			// Read raw session file content and check if any line matches searchRegex
-			try {
-				const raw = rawEventsFor(s.file);
-				if (raw)
-					return searchRegex.test(raw.map((e) => JSON.stringify(e)).join("\n"));
-			} catch {}
+			const raw = rawByFile.get(s.file);
+			if (raw)
+				return searchRegex.test(raw.map((e) => JSON.stringify(e)).join("\n"));
 			return false;
 		});
 
@@ -109,7 +111,7 @@ async function main() {
 		for (const s of filteredSessions) {
 			console.log(`📁 ${s.file} [Intent: ${s.intent}] [Model: ${s.model}]`);
 			try {
-				const raw = rawEventsFor(s.file);
+				const raw = await rawEventsFor(s.file);
 				if (raw) {
 					const lines = raw.map((e) => JSON.stringify(e));
 					let matchNum = 0;
@@ -190,6 +192,32 @@ async function main() {
 	console.log(
 		`total_pattern_detections: ${sessions.reduce((sum, s) => sum + s.patterns.length, 0)}`,
 	);
+	// Coverage receipt (wtf kleio-window-blindness): a provider yielding
+	// zero sessions while its store exists must be loud, never silent.
+	const bySource = { tau: 0, kappa: 0, kilo: 0, omp: 0 } as Record<string, number>;
+	for (const s of sessions) {
+		const src = (s as { source?: string }).source
+			?? (s.file.startsWith("kappa:") ? "kappa" : s.file.startsWith("kilo:") ? "kilo" : s.file.startsWith("omp:") ? "omp" : "tau");
+		bySource[src] = (bySource[src] ?? 0) + 1;
+	}
+	console.log(`coverage_by_source: tau=${bySource.tau} kappa=${bySource.kappa} kilo=${bySource.kilo} omp=${bySource.omp}`);
+	// Distinguish EMPTY store (exists, legitimately 0 sessions — e.g. pens
+	// kappa.db / omp with no recorded sessions) from MISSING store
+	// (mispointed provider — the kleio-window-blindness defect class).
+	const HOME = process.env.HOME || "/home/toxic";
+	const storeExists: Record<string, boolean> = {
+		tau: SESSIONS_DIRS.some((d) => existsSync(d)),
+		kappa: existsSync(`${HOME}/.local/share/kappa/kappa.db`) || existsSync(`${HOME}/.local/share/kappa/kappa-main.db`),
+		kilo: existsSync(`${HOME}/.local/share/kilo/kilo.db`),
+		// omp session stores: transcripts.db (laptop) or JSONL sessions dir;
+		// agent.db presence means omp is installed here even when it has
+		// recorded no sessions on this host (pens: telemetry-only agent.db).
+		omp: existsSync(`${HOME}/.omp/agent/transcripts.db`) || existsSync(`${HOME}/.omp/agent/sessions`) || existsSync(`${HOME}/.omp/agent/agent.db`) || existsSync(`${HOME}/.omp/agent.db`),
+	};
+	for (const [src, n] of Object.entries(bySource)) {
+		if (n === 0 && !storeExists[src]) console.log(`⚠ COVERAGE GAP: provider ${src} yielded 0 sessions and its store is MISSING (mispointed provider — check path)`);
+		else if (n === 0) console.log(`ℹ coverage note: provider ${src} store exists but holds 0 sessions (empty, not blind)`);
+	}
 	console.log();
 
 	// PATTERN CHECKS
@@ -224,7 +252,7 @@ async function main() {
 		for (const s of sessions) {
 			if (s.file.startsWith("kappa:")) continue;
 			try {
-				const evs = rawEventsFor(s.file);
+				const evs = await rawEventsFor(s.file);
 				if (evs) eventsByFile.set(s.file, evs);
 			} catch {
 				/* skip unreadable */

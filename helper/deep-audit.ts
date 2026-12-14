@@ -97,7 +97,7 @@ function severityCounts(s: ResolvedSession): { critical: number; high: number; m
 
 // ---- main walk ---------------------------------------------------------------
 
-const all = loadAllSessions();
+const all = await loadAllSessions();
 const sessions: ResolvedSession[] = wanted === "all" ? all : all.filter(s => s.source === wanted);
 
 interface DeepRow {
@@ -130,8 +130,9 @@ interface DeepRow {
 	title_clean: string;
 }
 
-const rows: DeepRow[] = sessions.map(s => {
-	const raw = s.rawEvents?.(s.file) ?? [];
+const rows: DeepRow[] = [];
+for (const s of sessions) {
+	const raw = (await (s as unknown as { rawEvents?: (f: string) => Promise<unknown[]> }).rawEvents?.(s.file)) ?? [];
 	const tools = toolCallCount(raw);
 	const toolBurst = burstStats(raw, "tool");
 	const todoBurst = burstStats(raw, "todo");
@@ -140,7 +141,7 @@ const rows: DeepRow[] = sessions.map(s => {
 	const unknown = s.types ? Object.entries(s.types).filter(([k]) => k === "?").reduce((a, [, v]) => a + (v as number), 0) : 0;
 	const eventCount = s.events ?? raw.length;
 	const title = s.title ?? "";
-	return {
+	rows.push({
 		session: s.file,
 		source: s.source,
 		subagent: title.includes("(subagent)"),
@@ -168,8 +169,8 @@ const rows: DeepRow[] = sessions.map(s => {
 		failure_band: failureBand(s),
 		will_use_then_stop: willUseThenStop(s, raw),
 		title_clean: title.replace(/\(subagent\)/, "").replace(/"/g, "").trim(),
-	};
-});
+	});
+}
 
 // ---- emit dataframe ----------------------------------------------------------
 

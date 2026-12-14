@@ -3,27 +3,33 @@
 // The original engine's walk-and-classify logic, isolated behind the provider
 // contract so the audit CLI stays source-agnostic.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { runAllPatterns } from "../patterns/index";
 import type { SessionEvent } from "../patterns/types";
 import type { ProviderSpec, Session } from "./types";
 
 const HOME = process.env.HOME || "/home/toxic";
-function resolveTauSessionsDir(): string {
+function resolveTauSessionsDirs(): string[] {
 	const raw = process.env.PI_CODING_AGENT_DIR;
 	if (raw) {
 		const p = join(raw, "sessions");
-		if (existsSync(p)) return p;
+		if (existsSync(p)) return [p];
 		const homeP = join(HOME, raw, "sessions");
-		if (existsSync(homeP)) return homeP;
+		if (existsSync(homeP)) return [homeP];
 	}
-	const agentDir = join(HOME, ".tau", "agent", "sessions");
-	if (existsSync(agentDir)) return agentDir;
-	return join(HOME, ".tau", "sessions");
+	// Merge, never shadow (wtf kleio-window-blindness): the legacy dir
+	// held the only in-window sessions on 2026-12-14 while the agent dir
+	// existed with none. Union both dirs; dedupe by relative path.
+	const dirs = [
+		join(HOME, ".tau", "agent", "sessions"),
+		join(HOME, ".tau", "sessions"),
+	].filter((d) => existsSync(d));
+	return dirs.length ? dirs : [join(HOME, ".tau", "sessions")];
 }
 
-export const SESSIONS_DIR = resolveTauSessionsDir();
+export const SESSIONS_DIRS = resolveTauSessionsDirs();
+export const SESSIONS_DIR = SESSIONS_DIRS[0];
 export const SESSIONS_ROOT = SESSIONS_DIR;
 
 function extractTitle(events: SessionEvent[]): string {
@@ -127,16 +133,14 @@ export function computeAnomalyScore(
 	return score;
 }
 
-function scanDir(dir: string, sessions: Session[]): void {
-	if (!existsSync(dir)) return;
-	for (const entry of readdirSync(dir, { withFileTypes: true })) {
-		const full = join(dir, entry.name);
-		if (entry.isDirectory()) {
-			scanDir(full, sessions);
-			continue;
-		}
-		if (!entry.name.endsWith(".jsonl")) continue;
-		const lines = readFileSync(full, "utf-8")
+async function scanRoot(root: string, sessions: Session[], seen: Set<string>): Promise<void> {
+	if (!existsSync(root)) return;
+	// Bun-native glob scan (Bun 1.4+): native walker, no node:fs readdir.
+	for await (const rel of new Bun.Glob("**/*.jsonl").scan({ cwd: root })) {
+		if (seen.has(rel)) continue;
+		seen.add(rel);
+		const full = join(root, rel);
+		const lines = (await Bun.file(full).text())
 			.split("\n")
 			.filter((l) => l.trim());
 		const events: SessionEvent[] = [];
@@ -167,7 +171,7 @@ function scanDir(dir: string, sessions: Session[]): void {
 			}
 		}
 		sessions.push({
-			file: full.replace(SESSIONS_DIR, "").replace(/^\//, ""),
+			file: rel,
 			events: events.length,
 			types,
 			title,
@@ -183,11 +187,12 @@ function scanDir(dir: string, sessions: Session[]): void {
 }
 
 /** Raw parsed events for a session file (used by plan/pattern re-analysis). */
-export function rawTauEvents(file: string): SessionEvent[] | null {
+export async function rawTauEvents(file: string): Promise<SessionEvent[] | null> {
 	if (file.startsWith("kappa:")) return null;
-	const full = join(SESSIONS_DIR, file);
-	if (!existsSync(full)) return null;
-	return readFileSync(full, "utf-8")
+	const full = SESSIONS_DIRS.map((d) => join(d, file)).find((p) => existsSync(p));
+	if (!full) return null;
+	const text = await Bun.file(full).text();
+	return text
 		.split("\n")
 		.filter((l) => l.trim())
 		.map((l) => {
@@ -203,9 +208,10 @@ export function rawTauEvents(file: string): SessionEvent[] | null {
 export const tauProvider: ProviderSpec = {
 	name: "tau",
 	label: "tau JSONL",
-	load() {
+	async load() {
 		const sessions: Session[] = [];
-		scanDir(SESSIONS_DIR, sessions);
+		const seen = new Set<string>();
+		for (const dir of SESSIONS_DIRS) await scanRoot(dir, sessions, seen);
 		return sessions;
 	},
 	rawEvents: rawTauEvents,
