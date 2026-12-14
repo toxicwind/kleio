@@ -1,0 +1,12 @@
+# kleio pitchfork.toml — session historian daemons
+
+[daemons.kleio-web]
+run = "exec bun web/server.ts"
+descr = "kleio web dashboard (coverage, sessions, failure loops) — providers tau/kappa/kilo/omp"
+dir = "/home/toxic/pens/olympus/product/kleio"
+mise = false
+retry = true
+port = 25298
+ready_http = "http://127.0.0.1:25298/"
+auto = ["start"]
+boot_start = true
