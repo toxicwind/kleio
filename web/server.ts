@@ -1,0 +1,110 @@
+#!/usr/bin/env bun
+// kleio web — session historian dashboard (Bun.serve, zero deps).
+// Run: bun web/server.ts   (port KLEIO_WEB_PORT, default 25298)
+// Data: providers/registry loadAllSessions (tau+kappa+kilo+omp), cached 30s.
+
+import { existsSync } from "node:fs";
+import { join } from "node:path";
+import { failureLoops } from "../helper/analysis";
+import { loadAllSessions } from "../providers/registry";
+import { rawTauEvents, SESSIONS_DIRS } from "../providers/tau-jsonl";
+import type { ResolvedSession } from "../providers/types";
+
+const PORT = Number(process.env.KLEIO_WEB_PORT ?? 25298);
+const HOME = process.env.HOME || "/home/toxic";
+const INDEX = join(import.meta.dir, "index.html");
+
+let cache: { at: number; sessions: ResolvedSession[] } | null = null;
+async function sessions(refresh = false): Promise<ResolvedSession[]> {
+  if (!refresh && cache && Date.now() - cache.at < 30_000) return cache.sessions;
+  const s = await loadAllSessions();
+  cache = { at: Date.now(), sessions: s };
+  return s;
+}
+
+function storeExists(src: string): boolean {
+  switch (src) {
+    case "tau": return SESSIONS_DIRS.some((d) => existsSync(d));
+    case "kappa": return existsSync(`${HOME}/.local/share/kappa/kappa.db`) || existsSync(`${HOME}/.local/share/kappa/kappa-main.db`);
+    case "kilo": return existsSync(`${HOME}/.local/share/kilo/kilo.db`);
+    case "omp": return existsSync(`${HOME}/.omp/agent/transcripts.db`) || existsSync(`${HOME}/.omp/agent/sessions`) || existsSync(`${HOME}/.omp/agent/agent.db`) || existsSync(`${HOME}/.omp/agent.db`);
+    default: return false;
+  }
+}
+
+function sourceOf(s: ResolvedSession): string {
+  return s.source ?? (s.file.startsWith("kappa:") ? "kappa" : s.file.startsWith("kilo:") ? "kilo" : s.file.startsWith("omp:") ? "omp" : "tau");
+}
+
+const json = (data: unknown, status = 200) =>
+  new Response(JSON.stringify(data), { status, headers: { "content-type": "application/json" } });
+
+Bun.serve({
+  port: PORT,
+  async fetch(req) {
+    const url = new URL(req.url);
+    if (url.pathname === "/" || url.pathname === "/index.html") {
+      return new Response(Bun.file(INDEX), { headers: { "content-type": "text/html; charset=utf-8" } });
+    }
+    if (url.pathname === "/api/overview") {
+      const all = await sessions(url.searchParams.has("refresh"));
+      const bySource: Record<string, { count: number; store: boolean }> = {};
+      for (const src of ["tau", "kappa", "kilo", "omp"]) {
+        bySource[src] = { count: all.filter((s) => sourceOf(s) === src).length, store: storeExists(src) };
+      }
+      const patternCounts = new Map<string, number>();
+      for (const s of all) for (const p of s.patterns) patternCounts.set(p.name, (patternCounts.get(p.name) ?? 0) + 1);
+      return json({
+        totalFiles: all.length,
+        totalEvents: all.reduce((n, s) => n + s.events, 0),
+        completed: all.filter((s) => s.completed).length,
+        phantomSessions: all.filter((s) => s.phantomTodoCount > 0).length,
+        phantomTodos: all.reduce((n, s) => n + s.phantomTodoCount, 0),
+        bySource,
+        patterns: [...patternCounts.entries()].map(([name, count]) => ({ name, count })).sort((a, b) => b.count - a.count),
+        failures: failureLoops(all),
+        generatedAt: new Date().toISOString(),
+      });
+    }
+    if (url.pathname === "/api/sessions") {
+      const all = await sessions(url.searchParams.has("refresh"));
+      const src = url.searchParams.get("source");
+      const q = (url.searchParams.get("q") ?? "").toLowerCase();
+      const comp = url.searchParams.get("completed");
+      const rows = all.filter((s) => {
+        if (src && sourceOf(s) !== src) return false;
+        if (comp === "true" && !s.completed) return false;
+        if (comp === "false" && s.completed) return false;
+        if (q && !`${s.file} ${s.title} ${s.intent} ${s.model} ${s.cwd}`.toLowerCase().includes(q)) return false;
+        return true;
+      });
+      return json(rows.map((s) => ({
+        file: s.file, source: sourceOf(s), events: s.events, title: s.title, model: s.model,
+        cwd: s.cwd, intent: s.intent, completed: s.completed, anomalyScore: s.anomalyScore,
+        phantomTodoCount: s.phantomTodoCount, patterns: s.patterns.map((p) => p.name),
+        plan: s.plan ?? null,
+      })));
+    }
+    if (url.pathname === "/api/session") {
+      const file = url.searchParams.get("file") ?? "";
+      const all = await sessions();
+      const s = all.find((x) => x.file === file);
+      if (!s) return json({ error: "session not found" }, 404);
+      let events: unknown[] = [];
+      if (!file.startsWith("kappa:") && !file.startsWith("kilo:") && !file.startsWith("omp:")) {
+        events = (await rawTauEvents(file)) ?? [];
+      }
+      return json({
+        file: s.file, source: sourceOf(s), title: s.title, model: s.model, cwd: s.cwd,
+        intent: s.intent, completed: s.completed, anomalyScore: s.anomalyScore,
+        phantomTodoCount: s.phantomTodoCount, types: Object.fromEntries(s.types),
+        patterns: s.patterns, plan: s.plan ?? null,
+        events: events.slice(0, 400),
+        eventsTruncated: events.length > 400,
+      });
+    }
+    return json({ error: "not found" }, 404);
+  },
+});
+
+console.log(`kleio web listening on http://0.0.0.0:${PORT}`);
