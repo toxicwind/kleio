@@ -8,7 +8,15 @@ import { join } from "node:path";
 import { failureLoops } from "../helper/analysis";
 import { loadAllSessions } from "../providers/registry";
 import { rawTauEvents, SESSIONS_DIRS } from "../providers/tau-jsonl";
+import { ompStoreDir } from "../providers/omp";
+import {
+  embedSections,
+  loadRawEvents,
+  sectionEvents,
+  tagSections,
+} from "../helper/microctx";
 import type { ResolvedSession } from "../providers/types";
+import { dbHealth, hostLag } from "../lag";
 
 const PORT = Number(process.env.KLEIO_WEB_PORT ?? 25298);
 const HOME = process.env.HOME || "/home/toxic";
@@ -27,7 +35,7 @@ function storeExists(src: string): boolean {
     case "tau": return SESSIONS_DIRS.some((d) => existsSync(d));
     case "kappa": return existsSync(`${HOME}/.local/share/kappa/kappa.db`) || existsSync(`${HOME}/.local/share/kappa/kappa-main.db`);
     case "kilo": return existsSync(`${HOME}/.local/share/kilo/kilo.db`);
-    case "omp": return existsSync(`${HOME}/.omp/agent/transcripts.db`) || existsSync(`${HOME}/.omp/agent/sessions`) || existsSync(`${HOME}/.omp/agent/agent.db`) || existsSync(`${HOME}/.omp/agent.db`);
+    case "omp": { const d = ompStoreDir(); return existsSync(`${d}/transcripts.db`) || existsSync(`${d}/sessions`) || existsSync(`${d}/agent.db`); }
     default: return false;
   }
 }
@@ -41,6 +49,8 @@ const json = (data: unknown, status = 200) =>
 
 Bun.serve({
   port: PORT,
+  // microctx tag runs one completion per section (~5s each); allow long polls.
+  idleTimeout: 255,
   async fetch(req) {
     const url = new URL(req.url);
     if (url.pathname === "/" || url.pathname === "/index.html") {
@@ -66,6 +76,12 @@ Bun.serve({
         generatedAt: new Date().toISOString(),
       });
     }
+    if (url.pathname === "/api/lag") {
+      return json(hostLag());
+    }
+    if (url.pathname === "/api/dbhealth") {
+      return json(dbHealth());
+    }
     if (url.pathname === "/api/sessions") {
       const all = await sessions(url.searchParams.has("refresh"));
       const src = url.searchParams.get("source");
@@ -85,13 +101,41 @@ Bun.serve({
         plan: s.plan ?? null,
       })));
     }
+    if (url.pathname === "/api/microctx") {
+      const file = url.searchParams.get("file") ?? "";
+      const limit = Math.min(Number(url.searchParams.get("limit") ?? 40) || 40, 200);
+      const wantEmbed = url.searchParams.has("embed");
+      const wantTag = url.searchParams.has("tag");
+      try {
+        const events = await loadRawEvents(file);
+        if (!events) return json({ error: "no raw events for session" }, 404);
+        let sections = sectionEvents(events);
+        if (limit > 0) sections = sections.slice(0, limit);
+        const meta: Record<string, unknown> = { file, sections: sections.length };
+        if (wantEmbed) {
+          try {
+            const r = await embedSections(sections);
+            meta.embedDim = r.dim;
+            meta.embedModel = r.model;
+          } catch (e) {
+            meta.embedError = String((e as Error).message).slice(0, 200);
+          }
+        }
+        if (wantTag) await tagSections(sections, limit);
+        return json({ ok: true, meta, sections });
+      } catch (e) {
+        return json({ error: String((e as Error).message).slice(0, 300) }, 500);
+      }
+    }
     if (url.pathname === "/api/session") {
       const file = url.searchParams.get("file") ?? "";
       const all = await sessions();
       const s = all.find((x) => x.file === file);
       if (!s) return json({ error: "session not found" }, 404);
       let events: unknown[] = [];
-      if (!file.startsWith("kappa:") && !file.startsWith("kilo:") && !file.startsWith("omp:")) {
+      if (file.startsWith("omp:")) {
+        events = (await loadRawEvents(file)) ?? [];
+      } else if (!file.startsWith("kappa:") && !file.startsWith("kilo:")) {
         events = (await rawTauEvents(file)) ?? [];
       }
       return json({
