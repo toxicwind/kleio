@@ -8,6 +8,8 @@
 //   kleio_report     full GitHub-flavored markdown report (written to reports/)
 //   kleio_search     regex search across session content
 //   kleio_health     engine + sources status
+//   kleio_microctx   per-prompt micro-sections (embed + tag via fluxling)
+//   kleio_kilo_stream  live kilo DB profile + HTTP timing verdict (read-only)
 
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -15,6 +17,13 @@ import { fileURLToPath } from "node:url";
 import { failureLoops, planSummary, renderFailures } from "./helper/analysis";
 import { generateMarkdownReport } from "./helper/report";
 import { loadAllSessions } from "./providers/registry";
+import {
+	embedSections,
+	loadRawEvents,
+	sectionEvents,
+	tagSections,
+} from "./helper/microctx";
+import { dbProfile, httpTiming, streamVerdict } from "./providers/kiloStream";
 
 const PRODUCT_DIR = join(dirname(fileURLToPath(import.meta.url)));
 const REPORTS_DIR = join(PRODUCT_DIR, "reports");
@@ -123,6 +132,28 @@ function toolSearch(
 	};
 }
 
+async function toolMicroctx(a: Record<string, unknown>) {
+	const file = String(a.file ?? "");
+	if (!file) return { ok: false, error: "file required (e.g. omp:<session_id>)" };
+	const limit = Math.min(Number(a.limit ?? 40) || 40, 200);
+	const events = await loadRawEvents(file);
+	if (!events) return { ok: false, error: `no raw events for ${file}` };
+	let sections = sectionEvents(events);
+	if (limit > 0) sections = sections.slice(0, limit);
+	const meta: Record<string, unknown> = { file, sections: sections.length };
+	if (a.embed) {
+		try {
+			const r = await embedSections(sections);
+			meta.embedDim = r.dim;
+			meta.embedModel = r.model;
+		} catch (e) {
+			meta.embedError = String((e as Error).message).slice(0, 200);
+		}
+	}
+	if (a.tag) await tagSections(sections, limit);
+	return { ok: true, meta, sections };
+}
+
 function toolHealth(sessions: Awaited<ReturnType<typeof loadAllSessions>>) {
 	const bySource = new Map<string, number>();
 	for (const s of sessions)
@@ -146,7 +177,7 @@ const TOOLS: Array<{
 	run: (
 		a: Record<string, unknown>,
 		sess: Awaited<ReturnType<typeof loadAllSessions>>,
-	) => unknown;
+	) => unknown | Promise<unknown>;
 }> = [
 	{
 		name: "kleio_plan",
@@ -195,6 +226,40 @@ const TOOLS: Array<{
 			"Engine + source status: sessions per provider, product/reports dirs. Read-only.",
 		inputSchema: { type: "object", properties: {}, required: [] },
 		run: (_, s) => toolHealth(s),
+	},
+	{
+		name: "kleio_microctx",
+		description:
+			"Per-prompt micro-sections for one session: operator prompt + agent actions between prompts, with timestamps. Optional embed (fluxling embed, 2048-dim) and tag (fluxling ask 'what is this section?'). On-demand, may take minutes with tag on.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				file: { type: "string", description: "Session file (omp:<id>, tau relpath)." },
+				embed: { type: "boolean", description: "Embed sections via fluxling." },
+				tag: { type: "boolean", description: "Tag sections via fluxling ask." },
+				limit: { type: "number", description: "Max sections (default 40, cap 200)." },
+			},
+			required: ["file"],
+		},
+		run: (a) => toolMicroctx(a),
+	},
+	{
+		name: "kleio_kilo_stream",
+		description:
+			"Live kilo truth (read-only): sqlite table counts + timed scans (event churn census) and :4096 HTTP timing; verdict lines name the slow seams. Write/DM stays in squawk — kleio observes.",
+		inputSchema: {
+			type: "object",
+			properties: {
+				mode: { type: "string", description: "db | http | verdict (default verdict)." },
+			},
+			required: [],
+		},
+		run: async (a) => {
+			const mode = String(a.mode ?? "verdict");
+			if (mode === "db") return dbProfile();
+			if (mode === "http") return httpTiming();
+			return streamVerdict();
+		},
 	},
 ];
 
