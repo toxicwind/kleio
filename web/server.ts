@@ -94,10 +94,13 @@ Bun.serve({
         if (q && !`${s.file} ${s.title} ${s.intent} ${s.model} ${s.cwd}`.toLowerCase().includes(q)) return false;
         return true;
       });
-      return json(rows.map((s) => ({
+      const sorted = [...rows].sort((a, b) => String(b.ts ?? "").localeCompare(String(a.ts ?? "")));
+      return json(sorted.map((s) => ({
         file: s.file, source: sourceOf(s), events: s.events, title: s.title, model: s.model,
         cwd: s.cwd, intent: s.intent, completed: s.completed, anomalyScore: s.anomalyScore,
         phantomTodoCount: s.phantomTodoCount, patterns: s.patterns.map((p) => p.name),
+        ts: s.ts ?? null,
+        updatedAt: s.ts ?? null,
         plan: s.plan ?? null,
       })));
     }

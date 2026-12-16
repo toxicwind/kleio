@@ -4,7 +4,7 @@
 
 import type { PatternMatch, SessionEvent } from "../patterns/types";
 
-export type SessionSource = "tau" | "kappa" | "kilo" | "omp" | "pktmon";
+export type SessionSource = "tau" | "kappa" | "kilo" | "omp" | "pktmon" | "claude" | "copilot";
 
 /** Per-session plan progress. tau derives it from todo events; kappa reads its native `todo` table. */
 export interface PlanProgress {
@@ -29,6 +29,7 @@ export interface Session {
 	patterns: PatternMatch[];
 	phantomTodoCount: number;
 	types: Map<string, number>;
+	ts?: string; // ISO last-activity (date sort key; providers fill when known)
 	/** Present when the provider persists plan state natively (kappa `todo` table). */
 	plan?: PlanProgress;
 }
@@ -49,3 +50,12 @@ export interface ResolvedSession extends Session {
 }
 
 export type { SessionEvent };
+/** Latest event timestamp (ISO) across a session's events, or "" when none. */
+export function maxEventTs(events: readonly { timestamp?: string }[]): string {
+	let best = "";
+	for (const e of events) {
+		const t = e?.timestamp;
+		if (typeof t === "string" && t > best) best = t;
+	}
+	return best;
+}

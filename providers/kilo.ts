@@ -122,7 +122,7 @@ export function loadKiloSessions(dbPath?: string): Session[] {
 		const M = schema.messages ?? {};
 		const rows = db
 			.query(
-				`SELECT ${S.id}, ${S.title}, ${S.directory}, ${S.parent_id} FROM ${schema.sessions?.table ?? "session"} ORDER BY time_created DESC`,
+				`SELECT ${S.id}, ${S.title}, ${S.directory}, ${S.parent_id}, time_updated FROM ${schema.sessions?.table ?? "session"} ORDER BY time_updated DESC`,
 			)
 			.all() as unknown as Row[];
 		return rows.map((row) => {
@@ -202,6 +202,7 @@ export function loadKiloSessions(dbPath?: string): Session[] {
 				events: messages.length,
 				types: roles,
 				title,
+				ts: (() => { const u = col(row, "time_updated"); const n = typeof u === "number" ? u : Number(u); return Number.isFinite(n) && n > 0 ? new Date(n).toISOString() : undefined; })(),
 				model: model || sessionModel,
 				cwd: String(col(row, S.directory ?? "directory") ?? ""),
 				intent: inferKiloIntent(title, isSubagent),
