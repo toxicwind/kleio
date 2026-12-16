@@ -4,6 +4,7 @@
 
 import { kappaProvider } from "./kappa";
 import { ompProvider } from "./omp";
+import { pktmonProvider } from "./pktmon";
 import { kiloProvider } from "./kilo";
 import { tauProvider } from "./tau-jsonl";
 import type {
@@ -18,6 +19,7 @@ export const SESSION_PROVIDERS: Record<SessionSource, ProviderSpec> = {
 	kappa: kappaProvider,
 	kilo: kiloProvider,
 	omp: ompProvider,
+	pktmon: pktmonProvider,
 };
 
 export const PROVIDERS: ProviderSpec[] = Object.values(SESSION_PROVIDERS);
@@ -44,7 +46,7 @@ export async function loadAllSessions(): Promise<ResolvedSession[]> {
 
 /** Load sessions from a specific source (empty filters = all). */
 export async function loadSessionsFrom(
-	sources: SessionSource[] = ["tau", "kappa", "kilo", "omp"],
+	sources: SessionSource[] = ["tau", "kappa", "kilo", "omp", "pktmon"],
 ): Promise<ResolvedSession[]> {
 	const wanted = new Set(sources);
 	return (await loadAllSessions()).filter((s) => wanted.has(s.source));
