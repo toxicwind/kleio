@@ -61,7 +61,7 @@ describe("eval-loop detector", () => {
 });
 
 describe("ghost-path detector", () => {
-	it("flags tool args/content referencing the /home/toxic/pens/Pens ghost lease path", () => {
+	it("flags tool args/content referencing the /home/toxic/Pens ghost lease path", () => {
 		const events: SessionEvent[] = [
 			ev({
 				type: "custom",
@@ -69,7 +69,7 @@ describe("ghost-path detector", () => {
 				data: {
 					toolName: "read",
 					intent: "reading oracle intake",
-					args: { path: "/home/toxic/pens/Pens/ranch/squawk/oracle/bin/post_intake.py" },
+					args: { path: "/home/toxic/Pens/ranch/squawk/oracle/bin/post_intake.py" },
 				},
 			}),
 		];

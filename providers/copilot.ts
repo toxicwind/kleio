@@ -22,6 +22,15 @@ export function copilotStoreDir(): string {
 	return expandHome(DEFAULT_DIR) ?? "";
 }
 
+/** All store roots: env override wins alone; else linux store + the
+ *  Windows-synced mirror (~/.copilot/session-state-win, scp-synced
+ *  2026-12-15: 26 local chats Kleio was blind to). Deduped by chat id. */
+export function copilotStoreDirs(): string[] {
+	if (process.env.KLEIO_COPILOT_DIR) return [copilotStoreDir()];
+	const win = join(copilotStoreDir(), "..", "session-state-win");
+	return [copilotStoreDir(), win];
+}
+
 function textOf(v: unknown): string {
 	if (typeof v === "string") return v.replace(/\s+/g, " ").trim();
 	if (v && typeof v === "object") {
@@ -39,10 +48,14 @@ function yamlField(yaml: string, key: string): string {
 }
 
 async function loadCopilotSessions(): Promise<Session[]> {
-	const dir = copilotStoreDir();
-	if (!existsSync(dir)) return [];
 	const out: Session[] = [];
+	const seen = new Set<string>();
+	for (const dir of copilotStoreDirs()) {
+	if (!existsSync(dir)) continue;
 	for await (const rel of new Bun.Glob("*/events.jsonl").scan({ cwd: dir })) {
+		const chatId = rel.split("/")[0];
+		if (seen.has(chatId)) continue;
+		seen.add(chatId);
 		const evPath = join(dir, rel);
 		const chatDir = join(dir, rel.split("/")[0]);
 		const roles = new Map<string, number>();
@@ -106,6 +119,7 @@ async function loadCopilotSessions(): Promise<Session[]> {
 			patterns,
 			phantomTodoCount: 0,
 		});
+	}
 	}
 	return out;
 }

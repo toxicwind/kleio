@@ -1,0 +1,50 @@
+# session-audit provider schema — omp
+# Declares the SQLite contract of the omp session provider: transcripts.db
+# (files/messages) + history.db (session_titles), with a JSONL fallback
+# under sessions/. The store dir resolves via KLEIO_OMP_DIR (synced
+# workstation snapshot on pens) else ~/.omp/agent.
+
+[provider]
+name = "omp"
+label = "omp transcripts.db"
+kind = "sqlite"
+
+[source]
+db = "~/.omp/agent/transcripts.db"
+readonly = true
+
+[sessions]
+table = "files"
+id = "id"
+session_id = "session_id"
+path = "path"
+cwd = "cwd"
+
+[messages]
+table = "messages"
+file_fk = "file"
+role = "role"
+text = "text"
+at = "at"
+
+[titles]
+db = "~/.omp/agent/history.db"
+table = "session_titles"
+session_id = "session_id"
+title = "title"
+
+[jsonl_fallback]
+dir = "~/.omp/agent/sessions"
+glob = "**/*.jsonl"
+
+[checks]
+intent = true
+completed = true
+anomaly = true
+patterns = true
+plan = false
+
+[notes]
+# No per-message model is stored, so `model` stays empty; completion =
+# last message is assistant. rawEvents returns full-text events for
+# microctx re-analysis (helper/microctx.ts).

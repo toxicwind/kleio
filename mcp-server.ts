@@ -10,6 +10,16 @@
 //   kleio_health     engine + sources status
 //   kleio_microctx   per-prompt micro-sections (embed + tag via fluxling)
 //   kleio_kilo_stream  live kilo DB profile + HTTP timing verdict (read-only)
+//   kleio_sessions     list/filter/sort sessions (source, completed, model, cwd, minAnomaly)
+//   kleio_session      one session by file/id substring, incl. patterns + plan
+//   kleio_anomalies    top anomalyScore sessions + pattern-id histogram
+//   kleio_models       model census with session counts + completion rate
+//   kleio_cwds         cwd census with session counts + completion rate
+//   kleio_patterns     pattern-id census across all sessions
+//   kleio_stats        fleet totals: sessions/events/patterns/phantoms/completion by source
+//   kleio_recent       most recently modified sessions (first N)
+//   kleio_export       render the markdown report inline (no write) or to a path
+//   kleio_errors       session-error census from recorded session errors
 
 import { writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -17,6 +27,9 @@ import { fileURLToPath } from "node:url";
 import { failureLoops, planSummary, renderFailures } from "./helper/analysis";
 import { generateMarkdownReport } from "./helper/report";
 import { loadAllSessions } from "./providers/registry";
+import { ompStoreDir } from "./providers/omp";
+import { claudeStoreDir } from "./providers/claude";
+import { copilotStoreDir } from "./providers/copilot";
 import {
 	embedSections,
 	loadRawEvents,
@@ -170,6 +183,162 @@ function toolHealth(sessions: Awaited<ReturnType<typeof loadAllSessions>>) {
 	};
 }
 
+// ── Maximal expansion handlers (2026-12-15, TB-KLEIO-EXPAND) ───────────────
+
+type Sess = Awaited<ReturnType<typeof loadAllSessions>>;
+
+function optNum(a: Record<string, unknown>, k: string): number | undefined {
+	const v = Number(a[k]);
+	return Number.isFinite(v) && a[k] !== undefined ? v : undefined;
+}
+
+function brief(s: Sess[number]) {
+	return {
+		file: s.file, source: s.source, title: s.title, model: s.model,
+		cwd: s.cwd, completed: s.completed, anomalyScore: s.anomalyScore,
+		events: s.events, patterns: s.patterns.length,
+		phantomTodoCount: s.phantomTodoCount,
+		plan: s.plan ? { open: s.plan.open, done: s.plan.done, blocked: s.plan.blocked, pct: s.plan.pct } : undefined,
+	};
+}
+
+function toolSessions(s: Sess, a: Record<string, unknown>) {
+	let rows = [...s];
+	if (a.source) rows = rows.filter((x) => x.source === String(a.source));
+	if (a.model) rows = rows.filter((x) => x.model.toLowerCase().includes(String(a.model).toLowerCase()));
+	if (a.cwd) rows = rows.filter((x) => x.cwd.toLowerCase().includes(String(a.cwd).toLowerCase()));
+	if (a.completed !== undefined) rows = rows.filter((x) => x.completed === Boolean(a.completed));
+	const minA = optNum(a, "minAnomaly");
+	if (minA !== undefined) rows = rows.filter((x) => x.anomalyScore >= minA);
+	const sort = String(a.sort ?? "anomaly");
+	if (sort === "events") rows.sort((x, y) => y.events - x.events);
+	else if (sort === "file") rows.sort((x, y) => x.file.localeCompare(y.file));
+	else rows.sort((x, y) => y.anomalyScore - x.anomalyScore);
+	const limit = Math.min(optNum(a, "limit") ?? 25, 500);
+	return { ok: true, total: rows.length, returned: Math.min(limit, rows.length), sessions: rows.slice(0, limit).map(brief) };
+}
+
+function toolSession(s: Sess, a: Record<string, unknown>) {
+	const q = String(a.file ?? a.query ?? "").toLowerCase();
+	if (!q) return { ok: false, error: "file or query required (substring of session file/id)" };
+	const hit = s.find((x) => x.file.toLowerCase().includes(q)) ?? s.find((x) => x.title.toLowerCase().includes(q));
+	if (!hit) return { ok: false, error: `no session matching ${q}`, candidates: s.filter((x) => x.file.toLowerCase().includes(q.slice(0, 8))).slice(0, 5).map((x) => x.file) };
+	return { ok: true, ...brief(hit), intent: hit.intent, patterns: hit.patterns, types: Object.fromEntries(hit.types) };
+}
+
+function toolAnomalies(s: Sess, a: Record<string, unknown>) {
+	const limit = Math.min(optNum(a, "limit") ?? 20, 200);
+	const byPattern = new Map<string, number>();
+	for (const x of s) for (const p of x.patterns) byPattern.set(p.patternId, (byPattern.get(p.patternId) ?? 0) + 1);
+	return {
+		ok: true,
+		top: [...s].sort((x, y) => y.anomalyScore - x.anomalyScore).slice(0, limit).map(brief),
+		patternHistogram: [...byPattern.entries()].sort((x, y) => y[1] - x[1]).map(([patternId, count]) => ({ patternId, count })),
+	};
+}
+
+function census(s: Sess, key: (x: Sess[number]) => string) {
+	const m = new Map<string, { sessions: number; completed: number; events: number }>();
+	for (const x of s) {
+		const k = key(x) || "(empty)";
+		const r = m.get(k) ?? { sessions: 0, completed: 0, events: 0 };
+		r.sessions++; if (x.completed) r.completed++; r.events += x.events;
+		m.set(k, r);
+	}
+	return [...m.entries()].sort((x, y) => y[1].sessions - x[1].sessions).map(([name, r]) => ({ name, ...r, completionPct: r.sessions ? Math.round((r.completed / r.sessions) * 100) : 0 }));
+}
+
+function toolPatterns(s: Sess, a: Record<string, unknown>) {
+	const sev = a.severity ? String(a.severity) : undefined;
+	const m = new Map<string, { count: number; sessions: Set<string>; severities: Record<string, number> }>();
+	for (const x of s) for (const p of x.patterns) {
+		if (sev && p.severity !== sev) continue;
+		const r = m.get(p.patternId) ?? { count: 0, sessions: new Set(), severities: {} };
+		r.count++; r.sessions.add(x.file);
+		r.severities[p.severity] = (r.severities[p.severity] ?? 0) + 1;
+		m.set(p.patternId, r);
+	}
+	return { ok: true, patterns: [...m.entries()].sort((x, y) => y[1].count - x[1].count).map(([patternId, r]) => ({ patternId, count: r.count, sessions: r.sessions.size, severities: r.severities })) };
+}
+
+function toolStats(s: Sess) {
+	const bySource: Record<string, { sessions: number; completed: number; events: number }> = {};
+	for (const x of s) {
+		const r = (bySource[x.source] ??= { sessions: 0, completed: 0, events: 0 });
+		r.sessions++; if (x.completed) r.completed++; r.events += x.events;
+	}
+	return {
+		ok: true,
+		totals: {
+			sessions: s.length,
+			completed: s.filter((x) => x.completed).length,
+			events: s.reduce((n, x) => n + x.events, 0),
+			patterns: s.reduce((n, x) => n + x.patterns.length, 0),
+			phantomTodos: s.reduce((n, x) => n + x.phantomTodoCount, 0),
+			withPlan: s.filter((x) => x.plan).length,
+			anomalous: s.filter((x) => x.anomalyScore > 0).length,
+		},
+		bySource,
+	};
+}
+
+async function toolRecent(_s: Sess, a: Record<string, unknown>) {
+	const { stat } = await import("node:fs/promises");
+	const limit = Math.min(optNum(a, "limit") ?? 20, 200);
+	// Pseudo-paths (omp:/claude:/copilot:/kilo:<id>) are not literal files:
+	// resolve against each provider store by basename before stat, else
+	// mtime stays null (2026-12-15 defect: omp rows always null).
+	const globCache = new Map<string, Promise<string[]>>();
+	const globStore = (root: string, pattern: string) => {
+		const key = root + "|" + pattern;
+		if (!globCache.has(key)) globCache.set(key, (async () => { const out: string[] = []; for await (const rel of new Bun.Glob(pattern).scan({ cwd: root })) out.push(rel); return out; })());
+		return globCache.get(key)!;
+	};
+	const resolvePath = async (x: Sess[number]): Promise<string> => {
+		const f = x.file;
+		const colon = f.indexOf(":");
+		if (colon > 0 && !f.startsWith("/") && !/^[A-Za-z]:\\/.test(f)) {
+			const [src, id] = [f.slice(0, colon), f.slice(colon + 1)];
+			const base = id.split("/").pop() ?? id;
+			try {
+				if (src === "omp") { for (const storeRoot of [ompStoreDir(), join(ompStoreDir().replace(/\/agent$/, ""), "agent-snapshot")]) { const root = join(storeRoot, "sessions"); try { const hits = await globStore(root, "**/*.jsonl"); const h = hits.find((r) => r.includes(base)); if (h) return join(root, h); } catch { /* try next store */ } } }
+				else if (src === "claude") { const root = claudeStoreDir(); const hits = await globStore(root, "**/*.jsonl"); const h = hits.find((r) => r.includes(base)); if (h) return join(root, h); }
+				else if (src === "copilot") { const root = copilotStoreDir(); return join(root, id, "events.jsonl"); }
+			} catch { /* fall through to literal path */ }
+		}
+		return f;
+	};
+	const rows = await Promise.all(_s.map(async (x) => {
+		try { const st = await stat(await resolvePath(x)); return { file: x.file, source: x.source, title: x.title, mtime: st.mtime.toISOString(), size: st.size }; }
+		catch { return { file: x.file, source: x.source, title: x.title, mtime: null, size: null }; }
+	}));
+	rows.sort((x, y) => String(y.mtime ?? "").localeCompare(String(x.mtime ?? "")));
+	return { ok: true, total: rows.length, recent: rows.slice(0, limit) };
+}
+
+function toolExport(s: Sess, a: Record<string, unknown>) {
+	const md = generateMarkdownReport(s);
+	if (a.out) {
+		try { writeFileSync(String(a.out), md, "utf-8"); return { ok: true, written: String(a.out), chars: md.length }; }
+		catch (e) { return { ok: false, error: String((e as Error).message).slice(0, 160) }; }
+	}
+	return { ok: true, chars: md.length, markdown: md };
+}
+
+function toolErrors(s: Sess, a: Record<string, unknown>) {
+	const q = a.pattern ? new RegExp(String(a.pattern), "i") : null;
+	const limit = Math.min(optNum(a, "limit") ?? 30, 200);
+	const rows: Array<{ file: string; source: string; title: string; patternId: string; severity: string; snippet: string }> = [];
+	let total = 0;
+	for (const x of s) for (const p of x.patterns) {
+		const snip = String((p.details as Record<string, unknown>)?.errorSnippet ?? p.description ?? "").slice(0, 160);
+		if (q && !q.test(snip) && !q.test(p.patternId)) continue;
+		total++;
+		if (rows.length < limit) rows.push({ file: x.file, source: x.source, title: x.title, patternId: p.patternId, severity: p.severity, snippet: snip });
+	}
+	return { ok: true, total, returned: rows.length, errors: rows };
+}
+
 const TOOLS: Array<{
 	name: string;
 	description: string;
@@ -244,16 +413,69 @@ const TOOLS: Array<{
 		run: (a) => toolMicroctx(a),
 	},
 	{
+		name: "kleio_sessions",
+		description: "List sessions with filters (source/completed/model/cwd/minAnomaly) and sort (anomaly|events|file). Read-only.",
+		inputSchema: { type: "object", properties: { source: { type: "string" }, completed: { type: "boolean" }, model: { type: "string" }, cwd: { type: "string" }, minAnomaly: { type: "number" }, sort: { type: "string", enum: ["anomaly", "events", "file"] }, limit: { type: "number" } }, required: [] },
+		run: (a, s) => toolSessions(s, a),
+	},
+	{
+		name: "kleio_session",
+		description: "One session by file/id substring (or title): full detail incl. patterns + event types + plan. Read-only.",
+		inputSchema: { type: "object", properties: { file: { type: "string", description: "Substring of session file/id." }, query: { type: "string", description: "Alias for file." } }, required: [] },
+		run: (a, s) => toolSession(s, a),
+	},
+	{
+		name: "kleio_anomalies",
+		description: "Top anomalous sessions + pattern-id histogram across the fleet. Read-only.",
+		inputSchema: { type: "object", properties: { limit: { type: "number" } }, required: [] },
+		run: (a, s) => toolAnomalies(s, a),
+	},
+	{
+		name: "kleio_models",
+		description: "Model census: sessions + completion per model. Read-only.",
+		inputSchema: { type: "object", properties: {}, required: [] },
+		run: (_, s) => ({ ok: true, models: census(s, (x) => x.model) }),
+	},
+	{
+		name: "kleio_cwds",
+		description: "Working-directory census: sessions + completion per cwd. Read-only.",
+		inputSchema: { type: "object", properties: {}, required: [] },
+		run: (_, s) => ({ ok: true, cwds: census(s, (x) => x.cwd) }),
+	},
+	{
+		name: "kleio_patterns",
+		description: "Pattern-id census (count, sessions affected, severities); optional severity filter. Read-only.",
+		inputSchema: { type: "object", properties: { severity: { type: "string" } }, required: [] },
+		run: (a, s) => toolPatterns(s, a),
+	},
+	{
+		name: "kleio_stats",
+		description: "Fleet totals + per-source rollup (sessions/events/patterns/phantoms/plan/anomalous). Read-only.",
+		inputSchema: { type: "object", properties: {}, required: [] },
+		run: (_, s) => toolStats(s),
+	},
+	{
+		name: "kleio_recent",
+		description: "Most recently modified sessions by file mtime. Read-only.",
+		inputSchema: { type: "object", properties: { limit: { type: "number" } }, required: [] },
+		run: (a, s) => toolRecent(s, a),
+	},
+	{
+		name: "kleio_export",
+		description: "Render the full markdown audit report inline (no write) or to an explicit out path. Read-only unless out given.",
+		inputSchema: { type: "object", properties: { out: { type: "string", description: "Optional write path; omit to get markdown inline." } }, required: [] },
+		run: (a, s) => toolExport(s, a),
+	},
+	{
+		name: "kleio_errors",
+		description: "Session-error census from recorded patterns (error snippets); optional regex filter. Read-only.",
+		inputSchema: { type: "object", properties: { pattern: { type: "string" }, limit: { type: "number" } }, required: [] },
+		run: (a, s) => toolErrors(s, a),
+	},
+	{
 		name: "kleio_kilo_stream",
-		description:
-			"Live kilo truth (read-only): sqlite table counts + timed scans (event churn census) and :4096 HTTP timing; verdict lines name the slow seams. Write/DM stays in squawk — kleio observes.",
-		inputSchema: {
-			type: "object",
-			properties: {
-				mode: { type: "string", description: "db | http | verdict (default verdict)." },
-			},
-			required: [],
-		},
+		description: "Live kilo truth (read-only): sqlite table counts + timed scans (event churn census) and :4096 HTTP timing; verdict lines name the slow seams. Write/DM stays in squawk — kleio observes.",
+		inputSchema: { type: "object", properties: { mode: { type: "string", description: "db | http | verdict (default verdict)." } }, required: [] },
 		run: async (a) => {
 			const mode = String(a.mode ?? "verdict");
 			if (mode === "db") return dbProfile();

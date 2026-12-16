@@ -87,6 +87,9 @@ async function loadClaudeSessions(): Promise<Session[]> {
 				lastRole = "assistant";
 				if (!model) model = String(msg?.model ?? ev.requestedModel ?? "");
 			}
+			// api-request rows carry params.model even when a session has no
+			// assistant rows yet (sdk smoke probes on pens, 2026-12-15).
+			if (!model && t === "api-request" && typeof ev.params?.model === "string") model = ev.params.model;
 			events.push({ type: "message", timestamp: eventTs(ev.timestamp), message: { role, content: text.slice(0, 200) } });
 		}
 		const sid = rel.split("/").pop()!.replace(/\.jsonl$/, "");

@@ -54,7 +54,7 @@ describe("tau todo board — persistence contract (success case)", () => {
 
 describe("phantom-done detection contract (kleio integration)", () => {
 	it("a todo done with no intervening tool events is detectable", async () => {
-		const { todoPhantomCompletionDetector } = await import("/home/toxic/pens/olympus/products/kleio/patterns/index.ts");
+		const { todoPhantomCompletionDetector } = await import("./patterns/index.ts");
 		const events = [
 			{
 				type: "message",

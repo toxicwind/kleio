@@ -1,14 +1,5 @@
-node_modules/
-.cache/
-dist/
+# pens-rationalize: product delta over pen olympus .gitignore (canonical: gi-all Pens template)
 build/
-out/
-.next/
-.turbo/
-target/
-.venv/
-venv/
-__pycache__/
 fast-model-test-1795329892.log
 fix-tau-1795329818.log
 model-circuit-breaker-1795329863.log

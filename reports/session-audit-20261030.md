@@ -41,7 +41,7 @@ Models repeatedly demonstrated the following failure mode:
 | [`-tmp/2026-10-30T02-25-24-800Z_01a18aa0-5140-701e-b8be-15334a1ce009.jsonl`](https://github.com/toxicwind/Pens/blob/main/config/tau/agent/sessions/-tmp/2026-10-30T02-25-24-800Z_01a18aa0-5140-701e-b8be-15334a1ce009.jsonl) | `freeinference/glm-5.3-flash` | **102** | 7898 | Intent: *General agent work* |
 | [`-tmp/2026-10-28T20-58-57-421Z_01a1844f-140d-72d0-84c9-0b33a8a613c3.jsonl`](https://github.com/toxicwind/Pens/blob/main/config/tau/agent/sessions/-tmp/2026-10-28T20-58-57-421Z_01a1844f-140d-72d0-84c9-0b33a8a613c3.jsonl) | `freeinference/deepseek-v4-flash` | **82** | 2782 | Intent: *General agent work* |
 | [`-tmp/2026-10-28T08-10-14-943Z_01a1818f-4e1f-712c-b8f1-e377943e39aa.jsonl`](https://github.com/toxicwind/Pens/blob/main/config/tau/agent/sessions/-tmp/2026-10-28T08-10-14-943Z_01a1818f-4e1f-712c-b8f1-e377943e39aa.jsonl) | `nvidia/nvidia/nemotron-3-ultra-550b-a55b` | **78** | 3912 | Intent: *NVIDIA config / model setup* |
-| [`-tmp/2026-10-27T23-18-31-962Z_01a17fa8-811a-710c-94de-5deb4197fe60.jsonl`](https://github.com/toxicwind/Pens/blob/main/config/tau/agent/sessions/-tmp/2026-10-27T23-18-31-962Z_01a17fa8-811a-710c-94de-5deb4197fe60.jsonl) | `rhodochrosite/models/gemini-flash-tool-retrieval` | **56** | 5546 | Intent: *General agent work* |
+| [`-tmp/2026-10-27T23-18-31-962Z_01a17fa8-811a-710c-94de-5deb4197fe60.jsonl`](https://github.com/toxicwind/Pens/blob/main/config/tau/agent/sessions/-tmp/2026-10-27T23-18-31-962Z_01a17fa8-811a-710c-94de-5deb4197fe60.jsonl) | `mimetite/models/gemini-flash-tool-retrieval` | **56** | 5546 | Intent: *General agent work* |
 | [`-tmp/2026-10-21T04-29-39-593Z_01a15cb8-d589-7499-beab-3b41ace5200e.jsonl`](https://github.com/toxicwind/Pens/blob/main/config/tau/agent/sessions/-tmp/2026-10-21T04-29-39-593Z_01a15cb8-d589-7499-beab-3b41ace5200e.jsonl) | `google-antigravity/claude-opus-5-5-high` | **40** | 3667 | Intent: *General agent work* |
 | [`-tmp/2026-10-24T16-58-01-451Z_01a16ed9-0f6b-74de-8f2c-1226eb3104b0.jsonl`](https://github.com/toxicwind/Pens/blob/main/config/tau/agent/sessions/-tmp/2026-10-24T16-58-01-451Z_01a16ed9-0f6b-74de-8f2c-1226eb3104b0.jsonl) | `freeinference/qwen3.6-35b` | **35** | 1084 | Intent: *General agent work* |
 | [`-tmp/2026-10-11T21-55-16-455Z_01a12cf6-8767-735c-82dd-7668788e3520.jsonl`](https://github.com/toxicwind/Pens/blob/main/config/tau/agent/sessions/-tmp/2026-10-11T21-55-16-455Z_01a12cf6-8767-735c-82dd-7668788e3520.jsonl) | `cohere/command-a-plus-05-2026` | **33** | 1979 | Intent: *General agent work* |
@@ -58,7 +58,7 @@ Which models were most prone to phantom completions and syntax leaks:
 | `freeinference/deepseek-v4-flash` | 172 | **54** | 1 | 🔴 High Hallucination Risk |
 | `freeinference/glm-5.3-flash` | 29 | **48** | 0 | 🔴 High Hallucination Risk |
 | `nvidia/nvidia/nemotron-3-ultra-550b-a55b` | 18 | **40** | 0 | 🔴 High Hallucination Risk |
-| `rhodochrosite/models/gemini-flash-tool-retrieval` | 2 | **18** | 0 | 🔴 High Hallucination Risk |
+| `mimetite/models/gemini-flash-tool-retrieval` | 2 | **18** | 0 | 🔴 High Hallucination Risk |
 | `freeinference/qwen3.6-35b` | 262 | **17** | 0 | 🔴 High Hallucination Risk |
 | `openrouter/dots-studio/dots-3-note-preview:free` | 14 | **12** | 0 | 🔴 High Hallucination Risk |
 | `cohere/command-a-plus-05-2026` | 2 | **9** | 0 | 🟡 Moderate Risk |
@@ -91,7 +91,7 @@ Which models were most prone to phantom completions and syntax leaks:
 | `vercel-ai-gateway/minimax/minimax-m3-free` | 4 | **0** | 0 | 🟢 Reliable |
 | `zen/space-bunny-free` | 2 | **0** | 0 | 🟢 Reliable |
 | `nvidia/nvidia/nemotron-3-nano-omni-30b-a3b-reasoning` | 5 | **0** | 0 | 🟢 Reliable |
-| `rhodochrosite/Pens/fast` | 2 | **0** | 0 | 🟢 Reliable |
+| `mimetite/Pens/fast` | 2 | **0** | 0 | 🟢 Reliable |
 | `freeinference/minimax-m3.1-flash` | 9 | **0** | 0 | 🟢 Reliable |
 | `flock/nvidia/nemotron-3.5-super-vl-120b-a12b` | 2 | **0** | 0 | 🟢 Reliable |
 | `openrouter/liquid/lfm-2.5-2.6b:free` | 6 | **0** | 0 | 🟢 Reliable |

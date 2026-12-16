@@ -1,7 +1,7 @@
 // Pattern: Ghost Pens Path
-// Detects tool calls that reference /home/toxic/pens/Pens/* — the retired ghost
+// Detects tool calls that reference /home/toxic/Pens/* — the retired ghost
 // checkout. The SSOT is /home/toxic/pens/Pens (Pens single-truth lease,
-// anomaly #48). Anything rooted at /home/toxic/pens/Pens is a lease violation:
+// anomaly #48). Anything rooted at /home/toxic/Pens is a lease violation:
 // edits there are silently lost because pitchfork loads pens/Pens.
 
 import type {
@@ -38,7 +38,7 @@ export const ghostPathDetector: PatternDetector = {
 	id: "ghost-path",
 	name: "Ghost Pens Path Reference",
 	description:
-		"Detects tool calls referencing /home/toxic/pens/Pens/* (the retired ghost checkout) instead of the /home/toxic/pens/Pens SSOT.",
+		"Detects tool calls referencing /home/toxic/Pens/* (the retired ghost checkout) instead of the /home/toxic/pens/Pens SSOT.",
 
 	detect(events: SessionEvent[], context?: SessionContext): PatternMatch[] {
 		const matches: PatternMatch[] = [];
@@ -53,9 +53,9 @@ export const ghostPathDetector: PatternDetector = {
 			if (m) {
 				matches.push({
 					patternId: "GHOST_PENS_PATH",
-					name: "Ghost /home/toxic/pens/Pens Path (lease violation)",
+					name: "Ghost /home/toxic/Pens Path (lease violation)",
 					severity: "high",
-					description: `Model ${model} targeted the retired ghost checkout at /home/toxic/pens/Pens. Edits there are silently lost (pitchfork loads pens/Pens). Repoint to /home/toxic/pens/Pens.`,
+					description: `Model ${model} targeted the retired ghost checkout at /home/toxic/Pens. Edits there are silently lost (pitchfork loads pens/Pens). Repoint to /home/toxic/pens/Pens.`,
 					details: {
 						eventIndex: i,
 						model,
