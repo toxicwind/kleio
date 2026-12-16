@@ -14,7 +14,10 @@
     --sans:-apple-system,'Segoe UI',Helvetica,Arial,sans-serif;
   }
   *{box-sizing:border-box}
-  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px}
+  body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:15px;overflow-x:hidden}
+  html,body{max-width:100vw}
+  img,table{max-width:100%}
+  td,th{overflow-wrap:anywhere}
   header{border-bottom:3px double var(--ink);padding:20px 28px 14px;display:flex;flex-wrap:wrap;gap:16px;align-items:flex-end;justify-content:space-between}
   .wordmark{font-family:var(--serif);font-size:34px;font-weight:700;letter-spacing:.04em;line-height:1}
   .wordmark small{display:block;font-family:var(--mono);font-size:11px;font-weight:400;letter-spacing:.18em;text-transform:uppercase;color:var(--muted);margin-top:6px}
@@ -187,7 +190,34 @@ async function openDetail(file, tr) {
     ${(s.patterns && s.patterns.length) ? s.patterns.map((p) => `<div class="kv"><span>${esc(p.name ?? p.patternId ?? "?")}</span><b>${esc(p.severity ?? "")}</b></div>`).join("") : `<div class="sub">none</div>`}
     ${s.plan ? `<h3>Plan progress</h3><div class="kv"><span>done</span><b>${s.plan.done}/${s.plan.total} (${s.plan.pct}%)</b></div><div class="kv"><span>open</span><b>${s.plan.open}</b></div>` : ""}
     <h3>Events ${s.eventsTruncated ? "(first 400)" : ""}</h3>
-    ${evHtml}`;
+    ${evHtml}
+    <h3>Micro-context</h3>
+    <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px">
+      <button id="mcRun">▶ run microctx</button>
+      <button id="mcEmbed">embed</button>
+      <button id="mcTag">embed + tag</button>
+    </div>
+    <div id="mcOut"><span class="sub">per-prompt sections · on-demand · tag takes ~5s/section</span></div>`;
+  const runMc = async (mode) => {
+    const out = document.getElementById("mcOut");
+    out.innerHTML = `<span class="sub">running microctx (${mode})…</span>`;
+    const p = new URLSearchParams({ file, limit: "40" });
+    if (mode !== "plain") p.set("embed", "1");
+    if (mode === "tag") p.set("tag", "1");
+    try {
+      const r = await fetch("/api/microctx?" + p);
+      const m = await r.json();
+      if (m.error) { out.innerHTML = `<div class="err">${esc(m.error)}</div>`; return; }
+      const meta = m.meta || {};
+      out.innerHTML = `<div class="sub" style="margin-bottom:6px">${m.sections.length} sections${meta.embedDim ? ` · embed ${meta.embedDim}d (${esc(meta.embedModel || "")})` : ""}${meta.embedError ? ` · embed failed: ${esc(meta.embedError)}` : ""}</div>` +
+        m.sections.map((x) => `<details class="ev" style="border:0"><summary style="cursor:pointer"><span class="t">${esc(x.promptAt || "")}</span> ${esc((x.prompt || "").slice(0, 110))}${x.tag ? ` <span class="badge">${esc(x.tag)}</span>` : ""}</summary><div class="sub" style="padding:4px 0 4px 14px">${x.actions.map((a) => `${esc(a.at || "")} ${esc(a.role)}: ${esc(a.text)}`).join("<br>") || "(no actions)"}</div></details>`).join("");
+    } catch (e) {
+      out.innerHTML = `<div class="err">microctx failed: ${esc(String(e))}</div>`;
+    }
+  };
+  document.getElementById("mcRun").addEventListener("click", () => runMc("plain"));
+  document.getElementById("mcEmbed").addEventListener("click", () => runMc("embed"));
+  document.getElementById("mcTag").addEventListener("click", () => runMc("tag"));
 }
 
 let debounce;
