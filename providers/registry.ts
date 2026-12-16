@@ -2,6 +2,8 @@
 // Every session engine registers here; the audit CLI loads through this
 // single surface. Add a provider by dropping a module + one registry row.
 
+import { claudeProvider } from "./claude";
+import { copilotProvider } from "./copilot";
 import { kappaProvider } from "./kappa";
 import { ompProvider } from "./omp";
 import { pktmonProvider } from "./pktmon";
@@ -20,6 +22,8 @@ export const SESSION_PROVIDERS: Record<SessionSource, ProviderSpec> = {
 	kilo: kiloProvider,
 	omp: ompProvider,
 	pktmon: pktmonProvider,
+	claude: claudeProvider,
+	copilot: copilotProvider,
 };
 
 export const PROVIDERS: ProviderSpec[] = Object.values(SESSION_PROVIDERS);
@@ -41,12 +45,12 @@ export async function loadAllSessions(): Promise<ResolvedSession[]> {
 			);
 		}
 	});
-	return all.sort((a, b) => b.events - a.events);
+	return all.sort((a, b) => (b.updatedAt ?? "").localeCompare(a.updatedAt ?? "") || b.events - a.events);
 }
 
 /** Load sessions from a specific source (empty filters = all). */
 export async function loadSessionsFrom(
-	sources: SessionSource[] = ["tau", "kappa", "kilo", "omp", "pktmon"],
+	sources: SessionSource[] = ["tau", "kappa", "kilo", "omp", "pktmon", "claude", "copilot"],
 ): Promise<ResolvedSession[]> {
 	const wanted = new Set(sources);
 	return (await loadAllSessions()).filter((s) => wanted.has(s.source));

@@ -13,7 +13,7 @@ import { existsSync } from "node:fs";
 import { runAllPatterns } from "../patterns/index";
 import type { SessionEvent } from "../patterns/types";
 import { expandHome, readProviderSchema } from "./schema";
-import type { PlanProgress, ProviderSpec, Session } from "./types";
+import { maxEventTs, type PlanProgress, ProviderSpec, Session } from "./types";
 
 interface Row {
 	[k: string]: unknown;
@@ -217,6 +217,7 @@ export function loadKappaSessions(dbPath?: string): Session[] {
 			return {
 				file: `kappa:${sid}${isSubagent ? " (subagent)" : ""}`,
 				events: messages.length,
+				updatedAt: maxEventTs(events),
 				types: roles,
 				title,
 				model,

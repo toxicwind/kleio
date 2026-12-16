@@ -7,7 +7,7 @@ import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { runAllPatterns } from "../patterns/index";
 import type { SessionEvent } from "../patterns/types";
-import type { ProviderSpec, Session } from "./types";
+import { maxEventTs, type ProviderSpec, Session } from "./types";
 
 const HOME = process.env.HOME || "/home/toxic";
 function resolveTauSessionsDirs(): string[] {
@@ -173,6 +173,7 @@ async function scanRoot(root: string, sessions: Session[], seen: Set<string>): P
 		sessions.push({
 			file: rel,
 			events: events.length,
+			updatedAt: maxEventTs(events),
 			types,
 			title,
 			model,
