@@ -4,6 +4,7 @@
 
 import { claudeProvider } from "./claude";
 import { copilotProvider } from "./copilot";
+import { opencodeProvider } from "./opencode";
 import { kappaProvider } from "./kappa";
 import { ompProvider } from "./omp";
 import { pktmonProvider } from "./pktmon";
@@ -24,6 +25,7 @@ export const SESSION_PROVIDERS: Record<SessionSource, ProviderSpec> = {
 	pktmon: pktmonProvider,
 	claude: claudeProvider,
 	copilot: copilotProvider,
+	opencode: opencodeProvider,
 };
 
 export const PROVIDERS: ProviderSpec[] = Object.values(SESSION_PROVIDERS);
