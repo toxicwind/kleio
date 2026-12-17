@@ -17,6 +17,16 @@ import {
 } from "../helper/microctx";
 import type { ResolvedSession } from "../providers/types";
 import { dbHealth, hostLag } from "../lag";
+import {
+	crudStats,
+	createRecord,
+	deleteRecord,
+	getRecord,
+	listRecords,
+	scanSessions,
+	updateRecord,
+	type CrudTable,
+} from "../helper/crud-store";
 
 const PORT = Number(process.env.KLEIO_WEB_PORT ?? 25298);
 const HOME = process.env.HOME || "/home/toxic";
@@ -149,6 +159,43 @@ Bun.serve({
         events: events.slice(0, 400),
         eventsTruncated: events.length > 400,
       });
+    }
+    if (url.pathname.startsWith("/api/crud")) {
+      const table = url.searchParams.get("table") ?? "";
+      const valid = ["findings", "notes", "patterns", "reports"];
+      if (!valid.includes(table)) return json({ error: "table must be findings|notes|patterns|reports" }, 400);
+      try {
+        if (req.method === "GET") {
+          if (url.pathname === "/api/crud/stats") return json({ ok: true, stats: crudStats() });
+          if (url.pathname === "/api/crud/list") {
+            const limit = Math.min(Number(url.searchParams.get("limit") ?? 100) || 100, 1000);
+            return json({ ok: true, records: listRecords(table as CrudTable, { status: url.searchParams.get("status") ?? undefined, session_file: url.searchParams.get("session_file") ?? undefined, enabled: url.searchParams.get("enabled") === null ? undefined : Number(url.searchParams.get("enabled")), limit }) });
+          }
+          if (url.pathname === "/api/crud/get") {
+            const id = Number(url.searchParams.get("id"));
+            return json({ ok: true, record: getRecord(table as CrudTable, id) });
+          }
+        }
+        if (req.method === "POST") {
+          const body = (await req.json()) as Record<string, unknown>;
+          if (url.pathname === "/api/crud/create") return json({ ok: true, record: createRecord(table as CrudTable, body) }, 201);
+          if (url.pathname === "/api/crud/update") {
+            const id = Number(body.id);
+            const patch = { ...body };
+            delete patch.table;
+            delete patch.id;
+            return json({ ok: true, record: updateRecord(table as CrudTable, id, patch) });
+          }
+          if (url.pathname === "/api/crud/delete") return json({ ok: true, deleted: deleteRecord(table as CrudTable, Number(body.id)) });
+          if (url.pathname === "/api/crud/scan") {
+            const all = await sessions();
+            return json({ ok: true, ...scanSessions(all as unknown as Parameters<typeof scanSessions>[0], { minAnomaly: Number(body.minAnomaly ?? 0.5), limit: Number(body.limit ?? 500) }) });
+          }
+        }
+        return json({ error: "crud endpoint not found" }, 404);
+      } catch (e) {
+        return json({ error: String((e as Error).message).slice(0, 300) }, 500);
+      }
     }
     return json({ error: "not found" }, 404);
   },

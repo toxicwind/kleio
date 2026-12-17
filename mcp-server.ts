@@ -37,6 +37,16 @@ import {
 	tagSections,
 } from "./helper/microctx";
 import { dbProfile, httpTiming, streamVerdict } from "./providers/kiloStream";
+import {
+	crudStats,
+	createRecord,
+	deleteRecord,
+	listRecords,
+	scanSessions,
+	upsertPattern,
+	updateRecord,
+	type CrudTable,
+} from "./helper/crud-store";
 
 const PRODUCT_DIR = join(dirname(fileURLToPath(import.meta.url)));
 const REPORTS_DIR = join(PRODUCT_DIR, "reports");
@@ -339,6 +349,61 @@ function toolErrors(s: Sess, a: Record<string, unknown>) {
 	return { ok: true, total, returned: rows.length, errors: rows };
 }
 
+// ── CRUD handlers (findings/notes/patterns/reports) ────────────────────────
+
+const CRUD_TABLES = ["findings", "notes", "patterns", "reports"] as const;
+
+function crudTable(a: Record<string, unknown>): CrudTable | null {
+	const t = String(a.table ?? "");
+	return (CRUD_TABLES as readonly string[]).includes(t) ? (t as CrudTable) : null;
+}
+
+function toolCrudList(a: Record<string, unknown>) {
+	const table = crudTable(a);
+	if (!table) return { ok: false, error: "table must be findings|notes|patterns|reports" };
+	const limit = Math.min(optNum(a, "limit") ?? 100, 1000);
+	const records = listRecords(table, {
+		status: a.status ? String(a.status) : undefined,
+		session_file: a.session_file ? String(a.session_file) : undefined,
+		enabled: a.enabled === undefined ? undefined : Number(a.enabled),
+		limit,
+	});
+	return { ok: true, table, total: records.length, records };
+}
+
+function toolCrudCreate(a: Record<string, unknown>) {
+	const table = crudTable(a);
+	if (!table) return { ok: false, error: "table must be findings|notes|patterns|reports" };
+	return { ok: true, record: createRecord(table, a) };
+}
+
+function toolCrudUpdate(a: Record<string, unknown>) {
+	const table = crudTable(a);
+	if (!table) return { ok: false, error: "table must be findings|notes|patterns|reports" };
+	const id = Number(a.id);
+	if (!Number.isFinite(id)) return { ok: false, error: "id must be a number" };
+	const patch = { ...a };
+	delete patch.table;
+	delete patch.id;
+	return { ok: true, record: updateRecord(table, id, patch) };
+}
+
+function toolCrudDelete(a: Record<string, unknown>) {
+	const table = crudTable(a);
+	if (!table) return { ok: false, error: "table must be findings|notes|patterns|reports" };
+	const id = Number(a.id);
+	if (!Number.isFinite(id)) return { ok: false, error: "id must be a number" };
+	return { ok: true, deleted: deleteRecord(table, id) };
+}
+
+function toolCrudUpsert(a: Record<string, unknown>) {
+	return { ok: true, record: upsertPattern(a as unknown as Parameters<typeof upsertPattern>[0]) };
+}
+
+async function toolCrudScan(a: Record<string, unknown>, s: Sess) {
+	return scanSessions(s as unknown as Parameters<typeof scanSessions>[0], { minAnomaly: optNum(a, "minAnomaly"), limit: optNum(a, "limit") });
+}
+
 const TOOLS: Array<{
 	name: string;
 	description: string;
@@ -347,6 +412,7 @@ const TOOLS: Array<{
 		a: Record<string, unknown>,
 		sess: Awaited<ReturnType<typeof loadAllSessions>>,
 	) => unknown | Promise<unknown>;
+	noSessions?: boolean;
 }> = [
 	{
 		name: "kleio_plan",
@@ -482,6 +548,48 @@ const TOOLS: Array<{
 			if (mode === "http") return httpTiming();
 			return streamVerdict();
 		},
+	},
+	{
+		name: "kleio_crud_list",
+		description: "List CRUD records (findings|notes|patterns|reports) with filters (status/session_file/enabled/limit). Read-only.",
+		inputSchema: { type: "object", properties: { table: { type: "string", enum: ["findings", "notes", "patterns", "reports"] }, status: { type: "string" }, session_file: { type: "string" }, enabled: { type: "number" }, limit: { type: "number" } }, required: ["table"] },
+		run: (a) => toolCrudList(a),
+	},
+	{
+		name: "kleio_crud_create",
+		description: "Create a CRUD record (findings|notes|patterns|reports). Write.",
+		inputSchema: { type: "object", properties: { table: { type: "string", enum: ["findings", "notes", "patterns", "reports"] }, session_file: { type: "string" }, pattern_id: { type: "string" }, title: { type: "string" }, body: { type: "string" }, name: { type: "string" }, regex: { type: "string" }, severity: { type: "string" }, snippet: { type: "string" }, status: { type: "string" }, enabled: { type: "number" }, description: { type: "string" }, author: { type: "string" }, source: { type: "string" } }, required: ["table"] },
+		run: (a) => toolCrudCreate(a),
+	},
+	{
+		name: "kleio_crud_update",
+		description: "Patch a CRUD record by id (table + id + fields). Write.",
+		inputSchema: { type: "object", properties: { table: { type: "string", enum: ["findings", "notes", "patterns", "reports"] }, id: { type: "number" }, status: { type: "string" }, severity: { type: "string" }, title: { type: "string" }, body: { type: "string" }, snippet: { type: "string" }, author: { type: "string" }, description: { type: "string" }, regex: { type: "string" }, enabled: { type: "number" } }, required: ["table", "id"] },
+		run: (a) => toolCrudUpdate(a),
+	},
+	{
+		name: "kleio_crud_delete",
+		description: "Delete a CRUD record by id. Write.",
+		inputSchema: { type: "object", properties: { table: { type: "string", enum: ["findings", "notes", "patterns", "reports"] }, id: { type: "number" } }, required: ["table", "id"] },
+		run: (a) => toolCrudDelete(a),
+	},
+	{
+		name: "kleio_crud_upsert_pattern",
+		description: "Upsert a custom regex detector by unique name. Write.",
+		inputSchema: { type: "object", properties: { name: { type: "string" }, regex: { type: "string" }, description: { type: "string" }, severity: { type: "string" }, enabled: { type: "number" } }, required: ["name", "regex"] },
+		run: (a) => toolCrudUpsert(a),
+	},
+	{
+		name: "kleio_crud_scan",
+		description: "Ingest sessions into findings: phantom todos, anomaly score >= minAnomaly, custom regex matches. Idempotent on (session_file, pattern_id). Write.",
+		inputSchema: { type: "object", properties: { minAnomaly: { type: "number" }, limit: { type: "number" } }, required: [] },
+		run: (a, s) => toolCrudScan(a, s),
+	},
+	{
+		name: "kleio_crud_stats",
+		description: "CRUD record counts per table. Read-only.",
+		inputSchema: { type: "object", properties: {}, required: [] },
+		run: () => ({ ok: true, stats: crudStats() }),
 	},
 ];
 
