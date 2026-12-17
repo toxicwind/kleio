@@ -1,0 +1,60 @@
+# opencode.toml — source contract for the opencode desktop provider.
+# Mirrors the schema-TOML discipline: the loader (providers/opencode.ts) stays
+# declarative; this file declares WHERE the truth lives and which fields map to
+# the Session shape. Added 2026-12-17 by the osint-meta recon lane
+# (ses_d7adef3f6ffe6n8g0cyhT5jO2q) — the TS provider shipped without a schema.
+#
+# Override the db location with KLEIO_OPENCODE_DB (see providers/opencode.ts).
+
+[source]
+name = "opencode"
+label = "opencode desktop SQLite"
+kind = "sqlite"
+db = "~/.local/share/opencode/opencode.db"
+
+# Session record: one row per chat.
+[table.session_v2]
+id = "id"
+title = "title"
+slug = "slug"
+directory = "directory"
+cost = "cost"
+tokens_in = "tokens_input"
+tokens_out = "tokens_output"
+created = "time_created"      # unix ms
+updated = "time_updated"      # unix ms
+
+# Message truth: per-message model attribution AND per-turn HTTP streaming
+# timing. This is the table that verifies actual streaming calls: every
+# assistant row carries data.time.{created,firstToken,streamed,completed}.
+# (The legacy `message`/`part`/`event` tables are empty on desktop seats;
+# the v2 tables below are the live store.)
+[table.session_message]
+seq = "seq"
+type = "type"                 # assistant | user | synthetic | system | compaction | model-switched | idle
+model = "data.model.id"
+variant = "data.model.variant"
+provider = "data.model.providerID"
+stream_created = "data.time.created"
+stream_first_token = "data.time.firstToken"
+stream_streamed = "data.time.streamed"
+stream_completed = "data.time.completed"
+tokens = "data.tokens"
+
+# Part histogram: content mix per session (tool / reasoning / text / ...).
+[table.session_part]
+session = "session_id"
+type = "type"
+
+[histogram]
+group_by = "type"
+count = "count(*)"
+
+[stream_truth]
+# Per-assistant-row streaming deltas derived from session_message times:
+#   ttft_ms   = firstToken - created
+#   stream_ms = streamed  - firstToken
+#   total_ms  = completed - created
+# The kleio-crud service (web/crud.ts GET /stream-truth) exposes these.
+session_filter = "session_id LIKE '%' || :substr || '%'"
+row_filter = "type = 'assistant'"
