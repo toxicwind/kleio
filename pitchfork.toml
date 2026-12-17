@@ -12,11 +12,11 @@ auto = ["start"]
 boot_start = true
 
 [daemons.kleio-crud]
-run = "exec env KLEIO_CRUD_PORT=25299 bun web/crud.ts"
+run = "exec env KLEIO_CRUD_PORT=25301 bun web/crud.ts"
 descr = "kleio CRUD + streaming-truth service (notes/findings store, /stream-truth over opencode.db) — osint-meta recon lane"
 dir = "/home/toxic/pens/olympus/product/kleio"
 mise = false
 retry = true
-port = 25299
-ready_http = "http://127.0.0.1:25299/health"
+port = 25301
+ready_http = "http://127.0.0.1:25301/health"
 auto = ["start"]
