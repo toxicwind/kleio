@@ -20,3 +20,4 @@ retry = true
 port = 25301
 ready_http = "http://127.0.0.1:25301/health"
 auto = ["start"]
+boot_start = true
