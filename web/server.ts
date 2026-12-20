@@ -90,7 +90,7 @@ Bun.serve({
       return json(hostLag());
     }
     if (url.pathname === "/api/dbhealth") {
-      return json(dbHealth());
+      return json(dbHealth(url.searchParams.get("full") === "1"));
     }
     if (url.pathname === "/api/sessions") {
       const all = await sessions(url.searchParams.has("refresh"));
@@ -161,12 +161,14 @@ Bun.serve({
       });
     }
     if (url.pathname.startsWith("/api/crud")) {
-      const table = url.searchParams.get("table") ?? "";
-      const valid = ["findings", "notes", "patterns", "reports"];
-      if (!valid.includes(table)) return json({ error: "table must be findings|notes|patterns|reports" }, 400);
       try {
+        if (req.method === "GET" && url.pathname === "/api/crud/stats") {
+          return json({ ok: true, stats: crudStats() });
+        }
+        const table = url.searchParams.get("table") ?? "";
+        const valid = ["findings", "notes", "patterns", "reports"];
+        if (!valid.includes(table)) return json({ error: "table must be findings|notes|patterns|reports" }, 400);
         if (req.method === "GET") {
-          if (url.pathname === "/api/crud/stats") return json({ ok: true, stats: crudStats() });
           if (url.pathname === "/api/crud/list") {
             const limit = Math.min(Number(url.searchParams.get("limit") ?? 100) || 100, 1000);
             return json({ ok: true, records: listRecords(table as CrudTable, { status: url.searchParams.get("status") ?? undefined, session_file: url.searchParams.get("session_file") ?? undefined, enabled: url.searchParams.get("enabled") === null ? undefined : Number(url.searchParams.get("enabled")), limit }) });
