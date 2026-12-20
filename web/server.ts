@@ -32,13 +32,37 @@ const PORT = Number(process.env.KLEIO_WEB_PORT ?? 25298);
 const HOME = process.env.HOME || "/home/toxic";
 const INDEX = join(import.meta.dir, "index.html");
 
+const CACHE_TTL_MS = 30_000;
 let cache: { at: number; sessions: ResolvedSession[] } | null = null;
-async function sessions(refresh = false): Promise<ResolvedSession[]> {
-  if (!refresh && cache && Date.now() - cache.at < 30_000) return cache.sessions;
-  const s = await loadAllSessions();
-  cache = { at: Date.now(), sessions: s };
-  return s;
+let inflight: Promise<ResolvedSession[]> | null = null;
+
+function refreshSessions(): Promise<ResolvedSession[]> {
+  if (inflight) return inflight;
+  inflight = loadAllSessions()
+    .then((s) => {
+      cache = { at: Date.now(), sessions: s };
+      return s;
+    })
+    .finally(() => {
+      inflight = null;
+    });
+  return inflight;
 }
+
+async function sessions(refresh = false): Promise<ResolvedSession[]> {
+  if (refresh) return refreshSessions();
+  if (cache) {
+    if (Date.now() - cache.at >= CACHE_TTL_MS) {
+      // Stale-while-revalidate: serve live cached data immediately, refresh in background.
+      void refreshSessions();
+    }
+    return cache.sessions;
+  }
+  return refreshSessions();
+}
+
+// Pre-warm on startup so the first /api/overview hit doesn't block for ~7s.
+void refreshSessions();
 
 function storeExists(src: string): boolean {
   switch (src) {
