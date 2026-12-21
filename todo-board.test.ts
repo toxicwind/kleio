@@ -17,8 +17,8 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-const TODO_BOARD = "/home/toxic/.local/state/tau/todo-board.json";
-const FLEET_TODO = "/home/toxic/pens/ranch/squawk/todo";
+const TODO_BOARD = join(process.env.HOME || "", ".local/state/tau/todo-board.json");
+const FLEET_TODO = join(process.env.HOME || "", "pens/ranch/squawk/todo");
 
 interface Board {
 	items: Array<{ task: string; phase: string; state: "pending" | "in_progress" | "done" }>;

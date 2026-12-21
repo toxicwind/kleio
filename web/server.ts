@@ -29,7 +29,7 @@ import {
 } from "../helper/crud-store";
 
 const PORT = Number(process.env.KLEIO_WEB_PORT ?? 25298);
-const HOME = process.env.HOME || "/home/toxic";
+const HOME = process.env.HOME || "";
 const INDEX = join(import.meta.dir, "index.html");
 
 const CACHE_TTL_MS = 30_000;

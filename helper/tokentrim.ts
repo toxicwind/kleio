@@ -387,8 +387,9 @@ async function main() {
 
 	const text = out.join("\n") + "\n";
 	if (wantReport) {
-		writeFileSync("/home/toxic/.local/share/kappa/plans/kleio-token-audit-report.txt", text, "utf-8");
-		console.log("Report written to /home/toxic/.local/share/kappa/plans/kleio-token-audit-report.txt");
+		const reportPath = join(process.env.HOME || "", ".local/share/kappa/plans/kleio-token-audit-report.txt");
+		writeFileSync(reportPath, text, "utf-8");
+		console.log(`Report written to ${reportPath}`);
 	}
 	console.log(text);
 }

@@ -1,9 +1,9 @@
 # kleio pitchfork.toml — session historian daemons
 
 [daemons.kleio-web]
-run = "exec env KLEIO_OMP_DIR=/home/toxic/.omp/agent-snapshot bun web/server.ts"
+run = "exec env KLEIO_OMP_DIR=$HOME/.omp/agent-snapshot bun web/server.ts"
 descr = "kleio web dashboard (coverage, sessions, failure loops) — providers tau/kappa/kilo/omp"
-dir = "/home/toxic/pens/olympus/product/kleio"
+dir = "."
 mise = false
 retry = true
 port = 25298
@@ -14,7 +14,7 @@ boot_start = true
 [daemons.kleio-crud]
 run = "exec env KLEIO_CRUD_PORT=25301 bun web/crud.ts"
 descr = "kleio CRUD + streaming-truth service (notes/findings store, /stream-truth over opencode.db) — osint-meta recon lane"
-dir = "/home/toxic/pens/olympus/product/kleio"
+dir = "."
 mise = false
 retry = true
 port = 25301

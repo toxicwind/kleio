@@ -204,7 +204,7 @@ async function main() {
 	// Distinguish EMPTY store (exists, legitimately 0 sessions — e.g. pens
 	// kappa.db / omp with no recorded sessions) from MISSING store
 	// (mispointed provider — the kleio-window-blindness defect class).
-	const HOME = process.env.HOME || "/home/toxic";
+	const HOME = process.env.HOME || "";
 	const storeExists: Record<string, boolean> = {
 		tau: SESSIONS_DIRS.some((d) => existsSync(d)),
 		kappa: existsSync(`${HOME}/.local/share/kappa/kappa.db`) || existsSync(`${HOME}/.local/share/kappa/kappa-main.db`),

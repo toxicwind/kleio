@@ -1,6 +1,6 @@
 # Bazel workspace rc — fleet scaffold (Beast opt-in).
 common --enable_platform_specific_config
-common --workspace_status_command=/home/toxic/pens/flux/product/beast/config/pens/workspace_status.sh
+# common --workspace_status_command=$HOME/pens/flux/product/beast/config/pens/workspace_status.sh
 build --remote_local_fallback
 
 # Beast (emergent 2026-11): opt-in via `--config=beast`.

@@ -40,7 +40,7 @@ export function readProviderSchema(name: string): ProviderSchema {
 export function expandHome(p: string | undefined): string | undefined {
 	if (!p) return undefined;
 	return p.startsWith("~/")
-		? join(process.env.HOME || "/home/toxic", p.slice(2))
+		? join(process.env.HOME || "", p.slice(2))
 		: resolve(p);
 }
 

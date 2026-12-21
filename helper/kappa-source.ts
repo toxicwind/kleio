@@ -13,7 +13,7 @@ import type { SessionEvent } from "../patterns/types";
 import type { Session } from "./audit";
 
 const KAPPA_DB = join(
-	process.env.HOME || "/home/toxic",
+	process.env.HOME || "",
 	".local/share/kappa",
 	"kappa-main.db",
 );

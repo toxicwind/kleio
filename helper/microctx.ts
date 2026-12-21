@@ -21,7 +21,7 @@ import type { SessionEvent } from "../patterns/types";
 
 const FLUXLING_BIN =
 	process.env.FLUXLING_BIN ??
-	"/home/toxic/pens/flux/product/fluxling/bin/fluxling.ts";
+	join(process.env.HOME || "", "pens/flux/product/fluxling/bin/fluxling.ts");
 
 export interface MicroSection {
 	index: number;

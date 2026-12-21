@@ -111,7 +111,7 @@ git history (added post-last-commit), so no scrub required.
 
 `kairos` (pens/olympus/products/kairos), the Pens's 2-second-rule enforcer, emitted
 a bash shim hardcoding removed paths: `$HOME/Pens/bin/run-fast`,
-`$HOME/Pens/ranch/kairos/bin/kairos`, `/home/toxic/pens/Pens/bin/delend-code-race`.
+`$HOME/Pens/ranch/kairos/bin/kairos`, `$HOME/pens/Pens/bin/delend-code-race`.
 After the Pens reorg dissolved Pens/bin, RF_BIN resolved to nothing and the shim
 `return 0`'d — so the entire 2s guard hook was silent/inert for every agent command.
 Repointed `src/init.ts` + `src/runner.ts` to `$HOME/pens/barn/Pens-ops/run-fast` +
@@ -141,8 +141,8 @@ SINGLE authoritative AGENTS.md:
 sets. tau has no config-dir AGENTS.md hook; kappa's config-dir prepend gives it an
 Pens-wide hook tau lacks. To make ONE authoritative AGENTS.md:
 
-- Point both at the same file (cwd walk-up already surfaces `/home/toxic/AGENTS.md`
-  when running under `/home/toxic`).
+- Point both at the same file (cwd walk-up already surfaces `$HOME/AGENTS.md`
+  when running under `$HOME`).
 - Either teach tau the config-dir prepend (kappa's pattern), or drop kappa's
   config-dir prepend to match tau's pure walk-up. The reconcile-* + bin TDD
   scaffold should assert the two resolve identically.
@@ -211,7 +211,7 @@ running tau via ACP.
 `thresher:github` is in state Error because its upstream
 `https://github-mcp-host.tailc9ac71.ts.net/mcp` returns **HTTP 502** (front door up,
 backend down — a route-contract divergence). Diagnosis via ssh to `github-mcp-host`
-(same box, `/home/toxic`): **no github-mcp process running**, no
+(same box, `$HOME`): **no github-mcp process running**, no
 `systemd`/pitchfork unit for it, and no `github-mcp`/`github-mcp-cli` binary
 (`which` only finds `uvx`/`npx`). So the github-mcp server that used to serve `/mcp`
 on that funnel is not supervised and not running.
@@ -321,7 +321,7 @@ Live probes: BRAVE 422 SUBSCRIPTION_TOKEN_INVALID, SERPER 403, TAVILY 401, FIREC
 
 ## Bug-22 (auto-model-fallback — correct SSOT is pinax+hodos, NOT thresher env) [2026-10-25]
 Agentic misdirection from thresher auto-agent-selector showing only claude-cli: that tool reads process.env.*_API_KEY in the delendai __serve child, which mcpproxy-go spawns with a SCRUBBED secureenv (AllowedSystemVars/CustomVars only; provider keys stripped). Attempted thresher-serve.ts env injection + delendai-env wrapper + mcp_config env block — ALL REVERTED as the wrong surface.
-TRUE SSOT per AGENTS.md MODEL IDENTITY CHAIN: pinax generates models.yml (Pens/config/tau/agent/models.yml, "DO NOT EDIT BY HAND, regenerate from mesh/catalog/src/data.ts") which ALREADY declares providers.flock = hodos :25193 (apiKey "!cat /home/toxic/.tau/flock.key", present), freeinference (FREEINFERENCE_API_KEY, verified 200), deepseek/nvidia/groq/moonshot/github/parasail, and google(theta) models gemini-*-flash with contextWindow:1000000 (1M).
+TRUE SSOT per AGENTS.md MODEL IDENTITY CHAIN: pinax generates models.yml (Pens/config/tau/agent/models.yml, "DO NOT EDIT BY HAND, regenerate from mesh/catalog/src/data.ts") which ALREADY declares providers.flock = hodos :25193 (apiKey "!cat $HOME/.tau/flock.key", present), freeinference (FREEINFERENCE_API_KEY, verified 200), deepseek/nvidia/groq/moonshot/github/parasail, and google(theta) models gemini-*-flash with contextWindow:1000000 (1M).
 LIVE PROBED 200: freeinference qwen3.6-35b/glm-5.3-flash/minimax-m3/deepseek-v4-flash; hodos/flock nvidia-nemotron-3.5-super-vl-120b (real PONG); mistral codestral/ministral. theta(EAP) 402 (Bug-17). The 3+ provider fallback set EXISTS in pinax; auto-model-fallback works through pinax modelRoles→providers, key resolved by tau runtime from env/!cat — NOT thresher. A transient duplicate SSOT (Pens/config/models-ssot/models.yml) was authored then REMOVED (competed with pinax).
 
 ## Bug-23 (delendai guard stale path blocks ALL commits/pushes) [2026-10-25]

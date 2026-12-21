@@ -54,7 +54,7 @@ describe("tau-session-audit", () => {
     it("detects OMP → Tau migration", () => {
       const title = "Move omp config to tau";
       const _model = "";
-      const _cwd = "/home/toxic";
+      const _cwd = "/home/user";
       // Simulate inferIntent logic
       const t = title.toLowerCase();
       if (t.includes("omp") && t.includes("tau"))
@@ -399,7 +399,7 @@ describe("tau-session-audit", () => {
         version: 3,
         id: "test",
         timestamp: "2026-09-09T00:00:00.000Z",
-        cwd: "/home/toxic",
+        cwd: "/home/user",
         title: "Test session",
       })}\n`;
       const modelChangeContent = `${JSON.stringify({
@@ -453,7 +453,7 @@ describe("tau-session-audit", () => {
         version: 3,
         id: "test",
         timestamp: "2026-09-09T00:00:00.000Z",
-        cwd: "/home/toxic",
+        cwd: "/home/user",
         title: "Test session",
       })}\n`;
       writeFileSync(
@@ -484,7 +484,7 @@ describe("tau-session-audit", () => {
           version: 3,
           id: "test",
           timestamp: "2026-09-09T00:00:00.000Z",
-          cwd: "/home/toxic",
+          cwd: "/home/user",
           title: "Test session",
         },
         {
@@ -534,7 +534,7 @@ describe("tau-session-audit", () => {
           version: 3,
           id: "test",
           timestamp: "2026-09-09T00:00:00.000Z",
-          cwd: "/home/toxic",
+          cwd: "/home/user",
           title: "Test session",
         },
       ];
@@ -545,7 +545,7 @@ describe("tau-session-audit", () => {
           break;
         }
       }
-      expect(cwd).toBe("/home/toxic");
+      expect(cwd).toBe("/home/user");
     });
   });
 

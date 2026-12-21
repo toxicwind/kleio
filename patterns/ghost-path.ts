@@ -1,7 +1,7 @@
 // Pattern: Ghost Pens Path
-// Detects tool calls that reference /home/toxic/Pens/* — the retired ghost
-// checkout. The SSOT is /home/toxic/pens/Pens (Pens single-truth lease,
-// anomaly #48). Anything rooted at /home/toxic/Pens is a lease violation:
+// Detects tool calls that reference $HOME/Pens/* — the retired ghost
+// checkout. The SSOT is $HOME/pens/Pens (Pens single-truth lease,
+// anomaly #48). Anything rooted at $HOME/Pens is a lease violation:
 // edits there are silently lost because pitchfork loads pens/Pens.
 
 import type {
@@ -10,7 +10,8 @@ import type {
 	SessionEvent,
 } from "./types";
 
-const GHOST_RE = /\/home\/toxic\/Pens(?!\/pens)/;
+const GHOST_HOME = process.env.HOME || "/home/user";
+const GHOST_RE = new RegExp(`${GHOST_HOME.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}/Pens(?!\/pens)`);
 
 function eventText(e: SessionEvent): string {
 	const parts: string[] = [];
@@ -38,7 +39,7 @@ export const ghostPathDetector: PatternDetector = {
 	id: "ghost-path",
 	name: "Ghost Pens Path Reference",
 	description:
-		"Detects tool calls referencing /home/toxic/Pens/* (the retired ghost checkout) instead of the /home/toxic/pens/Pens SSOT.",
+		"Detects tool calls referencing $HOME/Pens/* (the retired ghost checkout) instead of the $HOME/pens/Pens SSOT.",
 
 	detect(events: SessionEvent[], context?: SessionContext): PatternMatch[] {
 		const matches: PatternMatch[] = [];
@@ -53,9 +54,9 @@ export const ghostPathDetector: PatternDetector = {
 			if (m) {
 				matches.push({
 					patternId: "GHOST_PENS_PATH",
-					name: "Ghost /home/toxic/Pens Path (lease violation)",
+					name: "Ghost $HOME/Pens Path (lease violation)",
 					severity: "high",
-					description: `Model ${model} targeted the retired ghost checkout at /home/toxic/Pens. Edits there are silently lost (pitchfork loads pens/Pens). Repoint to /home/toxic/pens/Pens.`,
+					description: `Model ${model} targeted the retired ghost checkout at $HOME/Pens. Edits there are silently lost (pitchfork loads pens/Pens). Repoint to $HOME/pens/Pens.`,
 					details: {
 						eventIndex: i,
 						model,

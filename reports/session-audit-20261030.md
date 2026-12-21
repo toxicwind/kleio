@@ -16,7 +16,7 @@
 | Pattern Name | Severity | Detections | Description |
 |---|:---:|:---:|---|
 | **Repeated Tool Failure Loop** | 🟠 HIGH | `372` | Documented in [`patterns/`](https://github.com/toxicwind/Pens/blob/main/skills/tau-session-audit/patterns/) |
-| **Ghost /home/toxic/pens/Pens Path (lease violation)** | 🟠 HIGH | `18578` | Documented in [`patterns/`](https://github.com/toxicwind/Pens/blob/main/skills/tau-session-audit/patterns/) |
+| **Ghost $HOME/pens/Pens Path (lease violation)** | 🟠 HIGH | `18578` | Documented in [`patterns/`](https://github.com/toxicwind/Pens/blob/main/skills/tau-session-audit/patterns/) |
 | **Rapid Consecutive Todo Done Flurry Without Intervening Work** | 🔴 CRITICAL | `285` | Documented in [`patterns/`](https://github.com/toxicwind/Pens/blob/main/skills/tau-session-audit/patterns/) |
 | **Todo Marked Done Immediately After Tool Failure** | 🟠 HIGH | `59` | Documented in [`patterns/`](https://github.com/toxicwind/Pens/blob/main/skills/tau-session-audit/patterns/) |
 | **Unexecuted Scratchpad or Pseudo-Tool Syntax in Chat** | 🟠 HIGH | `7` | Documented in [`patterns/`](https://github.com/toxicwind/Pens/blob/main/skills/tau-session-audit/patterns/) |
@@ -136,7 +136,7 @@ Which models were most prone to phantom completions and syntax leaks:
 
 > Live-computed at report time — only emitted when observed on disk.
 
-- Binary SSOT: `/home/toxic/.local/bin/tau` resolves to `/home/toxic/pens/olympus/products/tau/packages/coding-agent/dist/tau` (328 MiB).
+- Binary SSOT: `$HOME/.local/bin/tau` resolves to `$HOME/pens/olympus/products/tau/packages/coding-agent/dist/tau` (328 MiB).
 
 ### Next Steps
 

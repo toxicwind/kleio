@@ -90,7 +90,7 @@ export function generateMarkdownReport(
 	lines.push(
 		`- **Critical Anomalies Detected**: \`${criticalSessions.length}\` sessions had critical severity pattern violations.`,
 	);
-	if (existsSync(join("/home/toxic/pens/Pens", "projects/toxicwind"))) {
+	if (existsSync(join(join(process.env.HOME || "", "pens/Pens"), "projects/toxicwind"))) {
 		lines.push(
 			`- **Monorepo Structural Finding**: \`projects/toxicwind/\` was created by confused models misinterpreting the username as a package namespace. Intended shared utilities belong under \`packages/utils\`.`,
 		);
@@ -186,7 +186,7 @@ export function generateMarkdownReport(
 		"> Live-computed at report time — only emitted when observed on disk.",
 	);
 	lines.push("");
-	const exists = (rel: string) => existsSync(join("/home/toxic/pens/Pens", rel));
+	const exists = (rel: string) => existsSync(join(join(process.env.HOME || "", "pens/Pens"), rel));
 	const findings: string[] = [];
 	if (exists("projects/toxicwind")) {
 		findings.push(
@@ -201,7 +201,7 @@ export function generateMarkdownReport(
 			"- `projects/tsconfig.json` is missing — child builds under `projects/*` fail with `error TS5083`.",
 		);
 	}
-	const tauBin = "/home/toxic/.local/bin/tau";
+	const tauBin = process.env.TAU_BIN || join(process.env.HOME || "", ".local/bin/tau");
 	if (existsSync(tauBin)) {
 		try {
 			const resolved = realpathSync(tauBin);

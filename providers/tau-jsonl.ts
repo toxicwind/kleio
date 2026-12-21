@@ -9,7 +9,7 @@ import { runAllPatterns } from "../patterns/index";
 import type { SessionEvent } from "../patterns/types";
 import { maxEventTs, type ProviderSpec, Session } from "./types";
 
-const HOME = process.env.HOME || "/home/toxic";
+const HOME = process.env.HOME || "";
 function resolveTauSessionsDirs(): string[] {
 	const raw = process.env.PI_CODING_AGENT_DIR;
 	if (raw) {
