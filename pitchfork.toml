@@ -2,22 +2,26 @@
 
 [daemons.kleio-web]
 run = "exec env KLEIO_OMP_DIR=$HOME/.omp/agent-snapshot bun web/server.ts"
+auto = true
 descr = "kleio web dashboard (coverage, sessions, failure loops) — providers tau/kappa/kilo/omp"
 dir = "."
 mise = false
 retry = true
 port = 25298
 ready_http = "http://127.0.0.1:25298/"
-auto = ["start"]
+auto = true
 boot_start = true
+auto = true
 
 [daemons.kleio-crud]
 run = "exec env KLEIO_CRUD_PORT=25301 bun web/crud.ts"
+auto = true
 descr = "kleio CRUD + streaming-truth service (notes/findings store, /stream-truth over opencode.db) — osint-meta recon lane"
 dir = "."
 mise = false
 retry = true
 port = 25301
 ready_http = "http://127.0.0.1:25301/health"
-auto = ["start"]
+auto = true
 boot_start = true
+auto = true
